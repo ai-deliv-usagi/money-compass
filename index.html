@@ -419,7 +419,8 @@ function draw(){
 (r.ua>0?`<div class="r w"><span><i style="--c:var(--mag)"></i>払えていない利息</span><b>${y0(r.ua)}</b></div>`:'')+
 `<hr><div class="cap">ローンごと(12月の毎月の額)</div>${per}`+
 (r.pp?`<div class="r g"><span>繰上返済</span><b>${m0(r.pp)}</b></div>`:'')+(r.balloon?`<div class="r w"><span>最後の一括返済</span><b>${m0(r.balloon)}</b></div>`:'')+
-`<div class="r"><span>年末の残高</span><b>${m0(r.per.reduce((a,Y)=>a+(Y?Y.B+Y.U:0),0))}</b></div>`});
+`<hr><div class="cap">年末の残高</div>`+RES.L.map((l,j)=>{const Y=r.per[j];return Y?`<div class="r"><span><i class="ln" style="--c:var(${cols[j%2]})"></i>${esc(l.name)}</span><b>${Y.B+Y.U>0.5?m0(Y.B+Y.U):'完済'}</b></div>`:''}).join('')+
+`<div class="r"><span>合計</span><b>${m0(r.per.reduce((a,Y)=>a+(Y?Y.B+Y.U:0),0))}</b></div>`});
 }
 const ro1=new ResizeObserver(draw);ro1.observe($('pay'));
 
