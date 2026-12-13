@@ -140,7 +140,7 @@ input[type=month],input[type=text]{width:100%;min-height:40px;padding:6px 8px;bo
 <h2>投資とローン残高の比較</h2>
 <p id="invLead"></p>
 <div class="figs" id="invFigs"></div>
-<div class="key"><span class="ln" style="--c:var(--brown)">ローン残高</span><span class="ln" style="--c:var(--seaInk)">投資(想定どおり・売った場合の手取り)</span><span style="--c:var(--sea)">投資の幅(10回に1回の悪い場合〜良い場合)</span><span id="ipKey" style="--c:var(--mag)" hidden>積立額を変えた年(赤=減らした・青=増やした)</span></div>
+<div class="key"><span class="ln" style="--c:var(--brown)">ローン残高</span><span class="ln" style="--c:var(--seaInk)">投資(想定どおり・売った場合の手取り)</span><span style="--c:var(--sea)">投資の幅(10回に1回の悪い場合〜良い場合)</span><span style="--c:var(--mag)">▼投資信託から繰上返済した年(−額)</span><span id="ipKey" style="--c:var(--mag)" hidden>積立額を変えた年(赤=減らした・青=増やした)</span></div>
 <div id="invRead">グラフをタップ(パソコンはマウスを乗せる)と、その年の数字がグラフの上に出ます。</div>
 <div class="cw"><svg id="inv" role="img" aria-label="年ごとのローン残高と投資額"></svg>
 <div class="key"><span class="ln" style="--c:var(--brown)">ローンの実質金利(控除後)</span><span class="ln" style="--c:var(--seaInk)">投資の想定利回り</span><span class="ln" style="--c:var(--mag)">元金が止まる金利</span><span style="--c:var(--int)">繰上返済が有利な年</span></div>
@@ -455,8 +455,8 @@ function runInv(R){
     if(bal>0.5){rate=per.reduce((a,Y)=>a+(Y?Y.r*(Y.B+Y.U):0),0)/bal;
       ded=P.dedEnd&&y<=P.dedEnd?0.7*Math.min(bal,P.dedCap>0?P.dedCap:bal)/bal:0;eff=rate-ded;
       be=per.reduce((a,Y)=>a+(Y&&Y.B+Y.U>0.5?Y.fix*12:0),0)/bal*100}
-    let ms=0,mc=0;for(let mi=Math.max(NOW,y*12);mi<=Math.min(endMi,y*12+11);mi++){ms+=monAt(mi);mc++}
-    rows.push({y,mon:mc?ms/mc:0,bal,inv:det.y[y],lo:vs[Math.floor(N*0.1)],hi:vs[Math.floor(N*0.9)],rate,eff,be,ded})}
+    let ms=0,mc=0,wy=0;for(let mi=Math.max(NOW,y*12);mi<=Math.min(endMi,y*12+11);mi++){ms+=monAt(mi);mc++;wy+=wd[mi-NOW]||0}
+    rows.push({y,wd:wy,mon:mc?ms/mc:0,bal,inv:det.y[y],lo:vs[Math.floor(N*0.1)],hi:vs[Math.floor(N*0.9)],rate,eff,be,ded})}
   INV={rows,retN,vary:P.ip.length>0};$('ipKey').hidden=!rows.some(r=>Math.abs(r.mon-(P.mon||0))>1e-6);
   const r0=rows[0],cross=rows.find(r=>r.inv>=r.bal),crossLo=rows.find(r=>r.lo>=r.bal),last=rows[rows.length-1];
   const adv=rows.filter(r=>r.eff!=null&&r.eff>retN),first=adv[0],tight=rows.filter(r=>r.be!=null).reduce((a,b)=>!a||b.be-b.rate<a.be-a.rate?b:a,null);
@@ -488,6 +488,7 @@ function drawInv(){
   s+=`<polygon points="${rows.map((r,i)=>`${cx(i).toFixed(1)},${y(r.hi).toFixed(1)}`).concat(rows.map((r,i)=>`${cx(i).toFixed(1)},${y(r.lo).toFixed(1)}`).reverse()).join(' ')}" fill="var(--sea)" opacity="0.8"/>`;
   const line=(k,c,w)=>`<polyline points="${rows.map((r,i)=>`${cx(i).toFixed(1)},${y(r[k]).toFixed(1)}`).join(' ')}" fill="none" stroke="var(${c})" stroke-width="${w}" stroke-linejoin="round"/>`;
   s+=line('bal','--brown',3)+line('inv','--seaInk',3);
+  rows.forEach((r,i)=>{if(r.wd>0.5){const X=cx(i),Y=y(r.inv);s+=`<path d="M${(X-5).toFixed(1)},${(Y-16).toFixed(1)}h10l-5,7z" fill="var(--mag)"/><text x="${X.toFixed(1)}" y="${(Y-20).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--mag)">−${Math.round(r.wd)}万</text>`}});
   const ci=rows.findIndex(r=>r.inv>=r.bal);
   if(ci>0){const X=cx(ci),lb=W<600?`${rows[ci].y}年 投資が上回る`:`${ya(rows[ci].y)} 投資が残高を超える`,tw=lb.length*13,R2=X+5+tw>W-Rm;s+=`<line x1="${X}" x2="${X}" y1="${T}" y2="${H-Bm}" stroke="var(--ink)" stroke-dasharray="3 3"/><text x="${R2?Math.max(L+tw,X-5):X+5}" y="${T+12}" text-anchor="${R2?'end':'start'}" font-size="13" font-weight="800" fill="var(--ink)">${esc(lb)}</text>`}
   s+=`<g class="cur" pointer-events="none"></g><rect class="hit" x="${L}" y="0" width="${W-L-Rm}" height="${H}" fill="transparent"/>`;
@@ -509,7 +510,7 @@ function drawInv(){
 <div class="r"><span><i class="ln" style="--c:var(--seaInk)"></i>投資(想定どおり)</span><b>${m0(r.inv)}</b></div>
 <div class="r cap"><span><i style="--c:var(--sea)"></i>幅(悪い〜良い)</span><b>${Math.round(r.lo).toLocaleString('ja-JP')}〜${m0(r.hi)}</b></div>
 <div class="r ${d>=0?'g':'w'}"><span>${d>=0?'投資が上回る':'残高の方が多い'}</span><b>${m0(Math.abs(d))}</b></div>
-<div class="r"><span>積立${INV.vary?'(その年の平均)':''}</span><b>月${y0(r.mon)}</b></div><hr>`+
+<div class="r"><span>積立${INV.vary?'(その年の平均)':''}</span><b>月${y0(r.mon)}</b></div>`+(r.wd>0.5?`<div class="r w"><span>繰上返済で取り崩し</span><b>−${m0(r.wd)}</b></div>`:'')+`<hr>`+
 (r.eff!=null?`<div class="r"><span><i class="ln" style="--c:var(--brown)"></i>実質金利${r.ded?'(控除後)':''}</span><b>${fx(r.eff)}</b></div>${r.ded?`<div class="r cap"><span>控除前</span><b>${fx(r.rate)}</b></div>`:''}
 <div class="r"><span><i class="ln" style="--c:var(--seaInk)"></i>想定利回り</span><b>${fx(INV.retN)}</b></div>
 <div class="r"><span><i class="ln" style="--c:var(--mag)"></i>元金が止まる金利</span><b>${fx(r.be)}</b></div>
