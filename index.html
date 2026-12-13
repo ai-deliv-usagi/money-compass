@@ -77,6 +77,9 @@ ul{padding-left:1.2em;margin:6px 0}li{margin:4px 0;font-size:14px}
 .sub{font-size:13px;color:var(--seaInk);margin:2px 0 6px;font-weight:600}
 input[type=month],input[type=text]{width:100%;min-height:40px;padding:6px 8px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);font-size:16px}
 .row{grid-template-columns:minmax(0,1fr) 150px}
+.ppc{border:1.5px solid var(--line);border-radius:8px;padding:10px;margin:8px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px;background:var(--bg)}
+.ppc label{display:block;font-size:13px;color:var(--sub)}.ppc .del{grid-column:1/-1;justify-self:end;min-height:36px;padding:4px 12px;font-size:14px}
+#ppFigs{grid-template-columns:repeat(2,minmax(0,1fr))}
 </style>
 </head>
 <body>
@@ -86,7 +89,7 @@ input[type=month],input[type=text]{width:100%;min-height:40px;padding:6px 8px;bo
 <h1>住宅ローン編</h1>
 <p class="verdict" id="verdict">計算しています…</p>
 <div class="figs" id="figs"></div>
-<div class="key"><span style="--c:var(--brown)">元金</span><span style="--c:var(--int)">利息</span><span style="--c:var(--mag)">払えていない利息(未払利息)</span></div>
+<div class="key"><span style="--c:var(--brown)">元金</span><span style="--c:var(--int)">利息</span><span style="--c:var(--mag)">払えていない利息(未払利息)</span><span style="--c:var(--seaInk)">●繰上返済した年</span></div>
 <div id="readout">グラフに触れると、その年の内訳が出ます</div>
 <svg id="pay" role="img" aria-label="年ごとの毎月の返済額と内訳"></svg>
 <svg id="rate" role="img" aria-label="年ごとの金利"></svg>
@@ -98,6 +101,11 @@ input[type=month],input[type=text]{width:100%;min-height:40px;padding:6px 8px;bo
 <p class="small">返済予定表を手元に置いて入れてください。使わない方は今の残高を空欄に。</p>
 <p class="small">入力はこのブラウザに保存されます(他の端末とは共有されません)。</p>
 <div id="loans"></div>
+<fieldset><legend>繰上返済</legend>
+<p class="small">時期・ローン・金額を入れると、下の「繰上返済の効果」に、しない場合との差が出ます。</p>
+<div id="ppList"></div>
+<button id="addPP" type="button">繰上返済を追加</button>
+</fieldset>
 <fieldset><legend>共通</legend><div id="common"></div></fieldset>
 <fieldset><legend>この先の金利</legend>
 <p class="small">土地・建物とも、今の金利からこの幅で上がる想定。</p>
@@ -109,6 +117,11 @@ input[type=month],input[type=text]{width:100%;min-height:40px;padding:6px 8px;bo
 </aside>
 
 <section class="b">
+<div class="pad sec">
+<h2>繰上返済の効果</h2>
+<p id="ppLead"></p>
+<div class="figs" id="ppFigs"></div>
+</div>
 <div class="pad sec">
 <h2>5年ごとの返済額の見直し</h2>
 <p id="revLead"></p>
@@ -150,7 +163,7 @@ const KEY='okane-loan-v2';
 const SAMPLE={loans:[
  {name:'土地',amt:0,bal:1360,start:'2023-04',end:'2058-03',rate:0.8,pay:0},
  {name:'建物',amt:0,bal:2050,start:'2024-03',end:'2059-02',rate:0.8,pay:0}],
- rule:'5y',rise:0.1,capUp:1.2,hold:0,fall:0,floor:0};
+ rule:'5y',rise:0.1,capUp:1.2,hold:0,fall:0,floor:0,pp:[]};
 const SC=[{n:'据え置き',rise:0,capUp:0,hold:0,fall:0,floor:0},{n:'ゆるやか上昇',rise:0.1,capUp:1.2,hold:0,fall:0,floor:0},{n:'急上昇',rise:0.25,capUp:2.7,hold:0,fall:0,floor:0},{n:'上がって下がる',rise:0.25,capUp:1.5,hold:3,fall:0.25,floor:0.25}];
 const SK=['rise','capUp','hold','fall','floor'];
 const HALF=new Set(['rise','fall']),hv=v=>+(v/2).toFixed(3);
@@ -164,7 +177,7 @@ const CF=[['rule','返済額の見直し','',null,'変動金利の多くは5年�
 const SF=[['rise','半年ごとの上がり幅','%/半年',0.025,'見直し1回あたり'],['capUp','上がる幅の上限','%',0.1,'今の金利に対して何%上がって止まるか'],['hold','上限で止まる年数','年',1,'下がり始めるまで'],['fall','その後の下がり幅','%/半年',0.025,'見直し1回あたり。0なら下がらない'],['floor','どこまで下がるか','%',0.05,'今の金利に対して。マイナスなら今より下']];
 let P;try{P=JSON.parse(localStorage.getItem(KEY))}catch(e){P=null}
 if(!P||!Array.isArray(P.loans))P=structuredClone(SAMPLE);
-P=Object.assign({hold:0,fall:0,floor:0},P);
+P=Object.assign({hold:0,fall:0,floor:0},P);if(!Array.isArray(P.pp))P.pp=[];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const m1=v=>(Math.round(v*10)/10).toLocaleString('ja-JP')+'万円';
@@ -187,44 +200,56 @@ function info(L){
   let nr=null;for(let k=0;k<n;k++){const sc=NOW+k-s;if(sc>0&&sc%60===0){nr=NOW+k;break}}
   return {s,e,N,n,B,fix,nr};
 }
-function sim1(L,c,o){
-  const f=info(L);if(!f)return null;
+function ppFor(j){const m=new Map();for(const x of P.pp||[]){if(+x.loan!==j||!(x.amt>0))continue;const s0=mIdx(x.at);if(s0===null)continue;const ev=+x.every||0,times=ev?(x.times>0?x.times:999):1;
+  for(let t=0;t<times;t++){const mi=s0+t*ev*12;if(mi>NOW+600)break;if(mi<NOW)continue;if(!m.has(mi))m.set(mi,[]);m.get(mi).push(x)}}return m}
+function sim1(L,c,o,j){
+  const f=info(L);if(!f)return null;const ppm=o.noPP?new Map():ppFor(j);let ppTot=0,endMi=null,left=f.n;
   let B=f.B,U=0,fix=f.fix,h=0,lastR=null;const B0=B,five=c.rule!=='yearly',yrs={},path=[],revs=[];let balloon=null,paid=0,maxU=0;
-  for(let k=0;k<f.n;k++){
+  for(let k=0;left>0;k++){
     const mi=NOW+k;
     if(k>0&&mi%6===0)h++; // 1月・7月返済分から新しい金利(4月・10月の見直し)
     const r=Math.max(0,o.flat!=null?(h===0?L.rate:L.rate+o.flat):L.rate+dlt(c,h/2)),i=r/1200;
     if(r!==lastR){path.push([mi,r]);lastR=r}
-    const since=mi-f.s,left=f.n-k;
+    const since=mi-f.s;
     const review=since>0&&since%(five?60:12)===0&&!(k===0&&L.pay>0);
     let capped=false;
     if(review){const before=fix,want=ann(B,i,left)+U/left;if(five&&want>fix*1.25){fix*=1.25;capped=true}else fix=want;revs.push({mi,name:L.name,r,before,after:fix,capped,share:B*i/fix})}
-    const y=Math.floor(mi/12),Y=yrs[y]??(yrs[y]={r0:r,paid:0,prin:0,int:0,ua:0,mo:0,review:false,capped:false,fix:0,r:0,B:0,U:0,balloon:0});
+    const y=Math.floor(mi/12),Y=yrs[y]??(yrs[y]={pp:0,r0:r,paid:0,prin:0,int:0,ua:0,mo:0,review:false,capped:false,fix:0,r:0,B:0,U:0,balloon:0});
     if(review){Y.review=true;if(capped)Y.capped=true}
     const it=B*i;let pay=fix;
     if(pay<it){U+=it-pay;Y.ua+=it-pay;Y.int+=pay}
     else{let rest=pay-it;const u=Math.min(U,rest);U-=u;rest-=u;Y.int+=it+u;if(rest>B){pay-=rest-B;rest=B}B-=rest;Y.prin+=rest}
     Y.paid+=pay;Y.mo++;Y.fix=fix;Y.r=r;paid+=pay;
     if(left===1&&(B>0.5||U>0.5)){balloon={y,amt:B+U};Y.balloon=B+U;paid+=B+U;B=0;U=0}
+    left--;
+    const pl=ppm.get(mi);
+    if(pl&&left>0&&(B>0.001||U>0.001)){
+      let pay=false;
+      for(const x of pl){const a=Math.min(x.amt,B+U);if(a<=0)continue;const u=Math.min(U,a);U-=u;B-=a-u;paid+=a;Y.pp+=a;ppTot+=a;if(x.type==='pay')pay=true}
+      if(B<=0.001&&U<=0.001){B=0;U=0;left=0}
+      else if(pay)fix=ann(B,i,left)+U/left;
+      else if(B*i<fix)left=Math.min(left,Math.ceil(i===0?B/fix:-Math.log(1-B*i/fix)/Math.log(1+i)));
+    }
     maxU=Math.max(maxU,U);Y.B=B;Y.U=U;
-    if(B<=0.001&&U<=0.001)break;
+    if(B<=0.001&&U<=0.001){endMi=mi;break}
+    endMi=mi;
   }
-  path.push([NOW+f.n,lastR]);
-  return {name:L.name,f,yrs,balloon,paid,interest:paid-B0,maxU,B0,path,revs};
+  path.push([endMi+1,lastR]);
+  return {name:L.name,f,yrs,balloon,paid,interest:paid-B0,maxU,B0,path,revs,ppTot,endMi};
 }
 function calc(o={}){
   const c={rule:P.rule};for(const k of SK)c[k]=o[k]??P[k];
-  const L=P.loans.map(l=>sim1(l,c,o)).filter(Boolean);
+  const L=P.loans.map((l,j)=>sim1(l,c,o,j)).filter(Boolean);
   const ys=[...new Set(L.flatMap(l=>Object.keys(l.yrs).map(Number)))].sort((a,b)=>a-b);
   const prev=L.map(l=>l.B0);
   const rows=ys.map(y=>{const per=L.map(l=>l.yrs[y]||null);const avg=k=>per.reduce((a,Y)=>a+(Y&&Y.mo?Y[k]/Y.mo:0),0);
     let dec=0;per.forEach((Y,j)=>{if(Y){dec+=prev[j]-(Y.B+Y.U);prev[j]=Y.B+Y.U}});
     const pr=avg('prin'),it=avg('int'),ua=avg('ua'),full=per.every((Y,j)=>!Y||Y.mo===12)&&per.some(Y=>Y&&Y.mo===12&&Y.B>0.5);
-    return {y,per,dec,full,share:(pr+it)>0?(it+ua)/(pr+it):0,prin:pr,int:it,ua,
+    return {y,per,dec,full,pp:per.reduce((a,Y)=>a+(Y?Y.pp:0),0),share:(pr+it)>0?(it+ua)/(pr+it):0,prin:pr,int:it,ua,
       review:per.some(Y=>Y&&Y.review),capped:per.some(Y=>Y&&Y.capped),balloon:per.reduce((a,Y)=>a+(Y?Y.balloon:0),0)}});
   const balloon=L.reduce((a,l)=>a+(l.balloon?l.balloon.amt:0),0);
   const revs=L.flatMap(l=>l.revs).sort((a,b)=>a.mi-b.mi);
-  return {L,rows,revs,balloon,paid:L.reduce((a,l)=>a+l.paid,0),interest:L.reduce((a,l)=>a+l.interest,0),maxU:L.reduce((a,l)=>a+l.maxU,0),
+  return {L,rows,revs,ppTot:L.reduce((a,l)=>a+l.ppTot,0),balloon,paid:L.reduce((a,l)=>a+l.paid,0),interest:L.reduce((a,l)=>a+l.interest,0),maxU:L.reduce((a,l)=>a+l.maxU,0),
     now:L.reduce((a,l)=>a+l.f.fix,0),maxPay:rows.length?Math.max(...rows.map(r=>r.prin+r.int)):0};
 }
 
@@ -237,7 +262,20 @@ function field([k,l,u,st,h,type,opts],pre,val){
   else c=`<input type="number" id="${id}" data-k="${k}" step="${st}" inputmode="decimal" value="${esc(val)}">`;
   return `<div class="row"><label for="${id}">${l}${h?`<i>${h}</i>`:''}</label><div class="inp">${c}${u?`<span>${u}</span>`:''}</div></div>`;
 }
+const ymStr=i=>`${Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}`;
+function renderPP(){
+  const opt=(arr,v)=>arr.map(([a,t])=>`<option value="${a}"${String(a)===String(v)?' selected':''}>${t}</option>`).join('');
+  $('ppList').innerHTML=P.pp.map((x,i)=>`<div class="ppc">
+<div><label for="pp-at-${i}">時期</label><input type="month" id="pp-at-${i}" data-pp="${i}" data-f="at" value="${esc(x.at)}"></div>
+<div><label for="pp-loan-${i}">ローン</label><select id="pp-loan-${i}" data-pp="${i}" data-f="loan">${opt(P.loans.map((l,j)=>[j,l.name]),x.loan)}</select></div>
+<div><label for="pp-amt-${i}">金額(円)</label><input type="text" id="pp-amt-${i}" data-pp="${i}" data-f="amt" data-yen="1" inputmode="numeric" autocomplete="off" value="${x.amt>0?Math.round(x.amt*10000).toLocaleString('ja-JP'):''}"></div>
+<div><label for="pp-type-${i}">方式</label><select id="pp-type-${i}" data-pp="${i}" data-f="type">${opt([['term','期間短縮'],['pay','返済額軽減']],x.type)}</select></div>
+<div><label for="pp-every-${i}">くり返し</label><select id="pp-every-${i}" data-pp="${i}" data-f="every">${opt([[0,'1回だけ'],[1,'毎年'],[2,'2年ごと'],[3,'3年ごと'],[5,'5年ごと']],x.every||0)}</select></div>
+<div><label for="pp-times-${i}">回数</label><input type="number" id="pp-times-${i}" data-pp="${i}" data-f="times" step="1" min="1" placeholder="空欄=完済まで" value="${x.times>0?x.times:''}"></div>
+<button type="button" class="del" data-ppdel="${i}">この繰上返済を削除</button></div>`).join('');
+}
 function renderForm(){
+  renderPP();
   $('loans').innerHTML=P.loans.map((L,j)=>`<fieldset data-l="${j}"><legend>${esc(L.name)}のローン</legend><p class="sub" id="info-${j}"></p>${LF.map(d=>field(d,`l${j}-`,L[d[0]])).join('')}</fieldset>`).join('');
   $('common').innerHTML=CF.map(d=>field(d,'c-',P[d[0]])).join('');
   $('scen').innerHTML=SF.map(d=>field(d,'s-',HALF.has(d[0])?hv(P[d[0]]):P[d[0]])).join('');
@@ -245,7 +283,14 @@ function renderForm(){
 }
 let tm;const changed=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}clearTimeout(tm);tm=setTimeout(run,80)};
 document.addEventListener('input',e=>{
-  const el=e.target,k=el.dataset.k;if(!k)return;
+  const el=e.target;
+  if(el.dataset.pp!=null){const x=P.pp[+el.dataset.pp],fd=el.dataset.f;
+    if(fd==='amt'){const d=el.value.replace(/[^0-9]/g,'');x.amt=d?(+d)/10000:0}
+    else if(fd==='loan'||fd==='every')x[fd]=+el.value;
+    else if(fd==='times'){const v=parseInt(el.value);x.times=v>0?v:null}
+    else x[fd]=el.value;
+    changed();return}
+  const k=el.dataset.k;if(!k)return;
   const fs=el.closest('[data-l]'),obj=fs?P.loans[+fs.dataset.l]:P;
   if(el.type==='month'||el.tagName==='SELECT'){obj[k]=el.value;changed();return}
   if(el.dataset.yen){const d=el.value.replace(/[^0-9]/g,'');obj[k]=d?(+d)/10000:0;changed();return}
@@ -253,6 +298,8 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('focusout',e=>{const el=e.target;if(!el.dataset||!el.dataset.yen)return;const d=el.value.replace(/[^0-9]/g,'');el.value=d?(+d).toLocaleString('ja-JP'):''});
 document.addEventListener('click',e=>{const b=e.target.closest('#scSeg button');if(!b)return;const s=SC[+b.dataset.s];for(const k of SK){P[k]=s[k];$('s-'+k).value=HALF.has(k)?hv(s[k]):s[k]}changed()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ppdel]');if(!b)return;P.pp.splice(+b.dataset.ppdel,1);renderPP();changed()});
+$('addPP').onclick=()=>{P.pp.push({at:ymStr(NOW+1),loan:0,amt:100,type:'term',every:0,times:null});renderPP();changed();const el=$('pp-amt-'+(P.pp.length-1));if(el)el.focus()};
 $('reset').onclick=()=>{P=structuredClone(SAMPLE);renderForm();changed()};
 
 /* ---------- グラフ ---------- */
@@ -270,6 +317,7 @@ function draw(){
   rows.forEach((r,i)=>{
     const x0=X(i)+bw*0.12,w=Math.max(1,bw*0.76);let acc=0;
     for(const [v,c] of [[r.prin,'--brown'],[r.int,'--int'],[r.ua,'--mag']]){if(v<=0.001)continue;s+=`<rect x="${x0.toFixed(1)}" y="${y(acc+v).toFixed(1)}" width="${w.toFixed(1)}" height="${(y(acc)-y(acc+v)).toFixed(1)}" fill="var(${c})"/>`;acc+=v}
+    if(r.pp>0)s+=`<circle cx="${(x0+w/2).toFixed(1)}" cy="${(y(acc)-16).toFixed(1)}" r="4.5" fill="var(--seaInk)"/>`;
     if(r.review)s+=`<text x="${(x0+w/2).toFixed(1)}" y="${(y(acc)-4).toFixed(1)}" text-anchor="middle" font-size="11" fill="var(--ink)">▼</text>`;
     if((r.y-rows[0].y)%step===0)s+=`<text x="${(x0+w/2).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--sub)">${r.y}</text>`;
   });
@@ -279,7 +327,7 @@ function draw(){
   const hit=sv.querySelector('#hit');
   const mv=e=>{const bx=sv.getBoundingClientRect(),i=Math.max(0,Math.min(n-1,Math.floor((e.clientX-bx.left-L)/bw))),r=rows[i];
     const per=RES.L.map((l,j)=>{const Y=r.per[j];return Y?`${esc(l.name)} ${esc(y0(Y.fix))}(${fx(Y.r)}${Y.review?'・見直し':''})`:''}).filter(Boolean).join('/');
-    $('readout').innerHTML=`<b>${r.y}年</b> 毎月 <b>${esc(y0(r.prin+r.int))}</b>(元金 ${esc(y0(r.prin))}・利息 ${esc(y0(r.int))}(${Math.round(r.share*100)}%)${r.ua>0?`・<span class="warn">払えていない利息 ${esc(y0(r.ua))}</span>`:''})— ${per}${r.balloon?`・<span class="warn">一括 ${esc(m0(r.balloon))}</span>`:''}`};
+    $('readout').innerHTML=`<b>${r.y}年</b> 毎月 <b>${esc(y0(r.prin+r.int))}</b>(元金 ${esc(y0(r.prin))}・利息 ${esc(y0(r.int))}(${Math.round(r.share*100)}%)${r.ua>0?`・<span class="warn">払えていない利息 ${esc(y0(r.ua))}</span>`:''})— ${per}${r.pp?`・繰上返済 ${esc(m0(r.pp))}`:''}${r.balloon?`・<span class="warn">一括 ${esc(m0(r.balloon))}</span>`:''}`};
   hit.addEventListener('pointermove',mv);hit.addEventListener('pointerdown',mv);
   // 金利
   const rv=$('rate'),H2=rv.clientHeight,rh=Math.max(...RES.L.flatMap(l=>l.path.map(p=>p[1])))*1.25||1,y2=v=>12+(1-v/rh)*(H2-30);
@@ -316,6 +364,16 @@ function run(){
   const rv=R.revs,up=rv.filter(x=>x.after>x.before+1e-6),big=rv.reduce((a,b)=>!a||b.after/b.before>a.after/a.before?b:a,null);
   if(big)figs[1][3]+=`・見直し1回の上昇は最大 +${((big.after/big.before-1)*100).toFixed(1)}%${big.capped?'(上限)':''}`;
   $('figs').innerHTML=figs.map(([k,val,c,nn])=>`<div class="fig"><div class="k">${k}</div><div class="v ${c}">${esc(val)}</div><div class="n">${nn}</div></div>`).join('');
+  // 繰上返済の効果
+  if(!R.ppTot){$('ppLead').textContent=P.pp.length?'設定した時期には返済が終わっているか、金額が空欄です。':'右の「繰上返済」で時期と金額を入れると、しない場合と比べた効果がここに出ます。';$('ppFigs').innerHTML=''}
+  else{const B0=calc({noPP:true}),dI=B0.interest-R.interest;
+    const dm=R.L.map((l,j)=>{const b=B0.L[j];const d=(b.endMi??0)-(l.endMi??0);return {n:l.name,d,end:l.endMi,bend:b.endMi}});
+    const span=d=>d>=12?`${Math.floor(d/12)}年${d%12?d%12+'か月':''}`:`${d}か月`;
+    $('ppLead').innerHTML=`繰上返済 合計<b>${m0(R.ppTot)}</b>で、これから払う利息が<b class="good">${m0(dI)}</b>減ります(1万円あたり約${Math.round(dI/R.ppTot*10000).toLocaleString('ja-JP')}円)。`+(dI/R.ppTot<0.1?'金利が低いうちは利息の減り方は小さめです。投資に回した場合と比べて決めましょう。':'');
+    const ff=[['繰上返済の合計',m0(R.ppTot),'',`${P.pp.length}件の設定`],['減る利息',m0(dI),'good',`しない場合 ${m0(B0.interest)} → ${m0(R.interest)}`],
+      ['完済が早まる',dm.some(x=>x.d>0)?dm.filter(x=>x.d>0).map(x=>`${x.n} ${span(x.d)}`).join('・'):'変わらない',dm.some(x=>x.d>0)?'good':'',dm.map(x=>`${x.n} ${x.end!=null?ym(x.end):'—'}${x.d>0?`(しない場合 ${ym(x.bend)})`:(R.L.find(l=>l.name===x.n).ppTot>0?'(返済額軽減)':'(繰上返済なし)')}`).join('/')],
+      ['最大の毎月返済',y0(R.maxPay),R.maxPay<B0.maxPay-0.05?'good':'',`しない場合 ${y0(B0.maxPay)}`]];
+    $('ppFigs').innerHTML=ff.map(([k,val,c,nn])=>`<div class="fig"><div class="k">${k}</div><div class="v ${c}">${esc(val)}</div><div class="n">${esc(nn)}</div></div>`).join('')}
   // 見直し一覧
   if(!rv.length)$('revLead').textContent='計算期間中に返済額の見直しはありません。';
   else{$('revLead').innerHTML=`見直しのたびに、残りの期間で払い終わるように毎月の額を計算し直します(上がっても前回の+25%まで)。`+(up.length?`この設定では最大で<b class="${big.capped?'warn':''}">+${((big.after/big.before-1)*100).toFixed(1)}%</b>(${ym(big.mi)}・${esc(big.name)})。`:'この設定では返済額は上がりません。');
@@ -336,9 +394,9 @@ function run(){
   $('cmpInt').innerHTML=cs.map(c=>bar(c,c.r.interest,mi,m0(c.r.interest)+(c.r.balloon>0?` うち一括${m0(c.r.balloon)}`:''),c.r.balloon>0)).join('');
   // 表
   const nm=R.L.map(l=>l.name);
-  const h=['年',...nm.map(x=>`${x} 金利`),...nm.map(x=>`${x} 毎月(円)`),'毎月 合計(円)','うち利息(円)','利息の割合','払えていない利息(円)','1年で減った残高(万円)',...nm.map(x=>`${x} 年末残高(万円)`)];
+  const h=['年',...nm.map(x=>`${x} 金利`),...nm.map(x=>`${x} 毎月(円)`),'毎月 合計(円)','うち利息(円)','利息の割合','払えていない利息(円)','繰上返済(万円)','1年で減った残高(万円)',...nm.map(x=>`${x} 年末残高(万円)`)];
   const c1=v=>Math.round(v*10000).toLocaleString('ja-JP');
-  $('tbl').innerHTML=`<thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="${r.review?'rv':''}"><td>${r.y}${r.review?(r.capped?' 見直し(上限)':' 見直し'):''}</td>${r.per.map(Y=>`<td>${Y?(Math.abs(Y.r0-Y.r)>1e-9?fx(Y.r0)+'→'+fx(Y.r):fx(Y.r)):'—'}</td>`).join('')}${r.per.map(Y=>`<td>${Y?c1(Y.fix):'—'}</td>`).join('')}<td>${c1(r.prin+r.int)}</td><td>${c1(r.int)}</td><td class="${r.share>=0.5?'neg':''}">${Math.round(r.share*100)}%</td><td class="${r.ua>0?'neg':''}">${r.ua>0?c1(r.ua):'—'}</td><td>${Math.round(r.dec).toLocaleString('ja-JP')}</td>${r.per.map(Y=>`<td class="${Y&&Y.balloon?'neg':''}">${Y?Math.round(Y.B+Y.U).toLocaleString('ja-JP')+(Y.balloon?`(一括${Math.round(Y.balloon).toLocaleString('ja-JP')}万)`:''):'—'}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  $('tbl').innerHTML=`<thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="${r.review?'rv':''}"><td>${r.y}${r.review?(r.capped?' 見直し(上限)':' 見直し'):''}</td>${r.per.map(Y=>`<td>${Y?(Math.abs(Y.r0-Y.r)>1e-9?fx(Y.r0)+'→'+fx(Y.r):fx(Y.r)):'—'}</td>`).join('')}${r.per.map(Y=>`<td>${Y?c1(Y.fix):'—'}</td>`).join('')}<td>${c1(r.prin+r.int)}</td><td>${c1(r.int)}</td><td class="${r.share>=0.5?'neg':''}">${Math.round(r.share*100)}%</td><td class="${r.ua>0?'neg':''}">${r.ua>0?c1(r.ua):'—'}</td><td class="${r.pp?'good':''}">${r.pp?Math.round(r.pp).toLocaleString('ja-JP'):'—'}</td><td>${Math.round(r.dec).toLocaleString('ja-JP')}</td>${r.per.map(Y=>`<td class="${Y&&Y.balloon?'neg':''}">${Y?Math.round(Y.B+Y.U).toLocaleString('ja-JP')+(Y.balloon?`(一括${Math.round(Y.balloon).toLocaleString('ja-JP')}万)`:''):'—'}</td>`).join('')}</tr>`).join('')}</tbody>`;
   draw();
 }
 renderForm();run();
