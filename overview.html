@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>お金の航路図</title>
+<meta name="claude:search" content="家計の将来シミュレーター。住宅ローンの金利上昇、子どもの教育費、車の買い替え、物価上昇、積立投資を入れると、95歳までの資産の推移を確率の幅つきで描き、資金が尽きる年齢や毎月の余裕額、耐えられるローン金利を計算する。地図のような配色で、資産の推移を航路のように表示する。繰上返済と投資の比較、NISAと積立額・投資先別の比較もできる。ライフプラン表、キャッシュフロー表とも呼ばれる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Noto+Sans+JP:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e4ede8);--sub:light-dark(#4d5d66,#9fb2b5);
+--sea:light-dark(#bfe3ee,#143847);--seaInk:light-dark(#1d5a70,#8fd0e4);
+--brown:light-dark(#a8551b,#e0965c);--mag:light-dark(#d6127e,#ff5aae);
+--line:light-dark(#e2dfcc,#1f3a46);--panel:light-dark(#f1f0e2,#10252f);--field:light-dark(#ffffff,#0a171e);
+--edu:light-dark(#2f7fa0,#5fb3d4);--car:light-dark(#8b8f3a,#c2c765);--liv:light-dark(#9aa7ad,#58707a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Overpass","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Overpass","Noto Sans JP",sans-serif;font-weight:800;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px)}
+h2{font-size:clamp(22px,2.6vw,28px);margin-bottom:6px}
+h3{font-size:17px;margin-bottom:8px}
+p{margin:0 0 10px}
+.small{font-size:13px;color:var(--sub)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "s" "b";max-width:1400px;margin:0 auto}
+.a{grid-area:a}.s{grid-area:s}.b{grid-area:b}
+.pad{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+@media(min-width:700px){.figs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1040px){.wrap{grid-template-columns:minmax(0,1fr) 400px;grid-template-areas:"a s" "b s"}
+.s{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;border-left:1px solid var(--line)}}
+.s{background:var(--panel)}
+header .verdict{font-size:clamp(19px,2.2vw,24px);font-weight:600;margin-top:12px;max-width:44em}
+header .verdict b{color:var(--mag)}
+.chartbox{position:relative;margin-top:14px}
+#readout{font-size:14px;color:var(--sub);min-height:1.6em}
+#readout b{color:var(--ink)}
+svg{display:block;width:100%}
+#main{height:clamp(320px,50vh,540px);touch-action:pan-y}
+#views button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+:root{--spc:light-dark(#c9d1d4,#3b5059);--ptx:light-dark(#dba57c,#8a5a32);--kl:light-dark(#9fcbe0,#2b5c72);--pp:light-dark(#f2a7cd,#7d2b58);--cash:light-dark(#2f7fa0,#5fb3d4);--nisa:light-dark(#a8551b,#e0965c);--tax:light-dark(#e3b48c,#7a5030)}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;margin-top:18px;background:var(--line);border:2px solid var(--line)}
+.fig{background:var(--bg);padding:12px 14px}
+.fig .k{font-size:13px;color:var(--sub)}
+.fig .v{font-size:clamp(24px,2.6vw,32px);font-weight:800;line-height:1.15}
+.fig .n{font-size:13px;color:var(--sub)}
+.warn{color:var(--mag)}
+.good{color:var(--seaInk)}
+fieldset{border:0;border-top:2px solid var(--line);margin:0 0 6px;padding:14px 0 6px}
+legend{font-weight:800;font-size:17px;padding-right:8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 118px;gap:8px;align-items:center;margin:6px 0}
+.row label{font-size:14px;line-height:1.35}
+.row label i{display:block;font-style:normal;font-size:13px;color:var(--sub)}
+.inp{display:flex;align-items:center;gap:4px}
+.inp span{font-size:13px;color:var(--sub);white-space:nowrap}
+input,select,textarea,button{font:inherit;font-size:16px;color:var(--ink)}
+input[type=number]{width:100%;min-height:40px;padding:6px 8px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);text-align:right}
+select{min-height:40px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);padding:4px 6px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--mag);outline-offset:1px}
+button{min-height:44px;padding:8px 14px;border-radius:8px;border:1.5px solid var(--ink);background:transparent;cursor:pointer;font-weight:600}
+button.pri{background:var(--ink);color:var(--bg)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.seg button{min-height:40px;padding:6px 10px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--brown);border-color:var(--brown);color:#fff}
+.plan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 44px;gap:6px;align-items:end;margin:6px 0}.plan label{font-size:13px;color:var(--sub);display:block}.plan button{padding:0;min-height:40px;font-size:20px;line-height:1}
+.kid{display:grid;grid-template-columns:86px minmax(0,1fr) 44px;gap:6px;align-items:end;margin:8px 0}
+.kid label{font-size:13px;color:var(--sub);display:block}
+.kid button{padding:0;min-height:40px;font-size:20px;line-height:1}
+textarea{width:100%;min-height:90px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);padding:8px;font-size:13px}
+.sec{border-top:2px solid var(--line)}
+.bars{display:grid;gap:10px;margin-top:12px}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:10px;align-items:center}
+.bar .t{font-size:14px;line-height:1.3}
+.bar .t i{display:block;font-style:normal;font-size:13px;color:var(--sub)}
+.track{background:var(--sea);height:34px;border-radius:4px;position:relative;overflow:hidden}
+.fill{height:100%;background:var(--brown);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;color:#fff;font-weight:800;font-size:15px;min-width:3.2em}
+.fill.mag{background:var(--mag)}
+.stat{font-size:13px;color:var(--sub);margin-top:2px}
+.big{font-size:clamp(28px,3.4vw,40px);font-weight:800;line-height:1.1}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:28px}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin:8px 0}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+#cf{height:260px}
+#grid td,#grid th{text-align:center}#grid td b{display:block;font-size:20px}#grid td small{color:var(--sub);font-size:13px}#grid tr.cur td{font-weight:800;outline:2px solid var(--mag);outline-offset:-2px}#grid th:first-child,#grid td:first-child{text-align:left}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:13px;color:var(--sub);font-weight:600;position:sticky;top:0;background:var(--bg)}
+td.neg{color:var(--mag);font-weight:600}
+tr.mark td{background:light-dark(#f4efe1,#132a35)}
+details.adv{border-top:2px solid var(--line);margin-top:6px}details.adv summary{font-size:17px;font-weight:800}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+ul.notes{padding-left:1.2em;margin:6px 0}ul.notes li{margin:4px 0;font-size:14px}
+@media(prefers-reduced-motion:no-preference){.fill{transition:width .25s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section class="a pad">
+<header>
+<h1>お金の航路図</h1>
+<p class="verdict" id="verdict">計算しています…</p>
+</header>
+<div class="seg" id="views" style="margin-top:16px"><button type="button" data-v="route">資産の推移</button><button type="button" data-v="assets">資産の内訳</button><button type="button" data-v="spend">出費の内訳</button></div>
+<div class="key" id="mkey"></div>
+<div class="chartbox">
+<div id="readout">グラフに触れると、その年齢の内訳が出ます</div>
+<svg id="main" role="img" aria-label="年齢ごとの資産の推移"></svg>
+</div>
+<p class="small" id="mnote"></p>
+<div class="figs" id="figs"></div>
+</section>
+
+<aside class="s pad" aria-label="家計の設定">
+<h2>あなたの家計</h2>
+<p class="small">金額はすべて万円。最初の12項目と子どもだけ入れれば計算できます。入力はこのブラウザに自動保存されます。</p>
+<p class="small"><a href="index.html">住宅ローン編へ</a></p>
+<div class="btns"><button id="undo" type="button">ひとつ戻す</button><button id="reset" type="button">サンプルに戻す</button></div>
+<fieldset><legend>まずはここだけ</legend><div id="basic"></div></fieldset>
+<fieldset><legend>子ども</legend>
+<p class="small">まだ生まれていない子は、年齢をマイナスに(例: −2 = 2年後に誕生)。</p>
+<div id="kids"></div>
+<div class="btns"><button id="addKid" type="button">子どもを追加</button></div>
+</fieldset>
+<details class="adv"><summary>詳しく設定(初期値のままでもOK)</summary>
+<p class="small">退職・年金・物価・車・繰上返済・NISAなど。わかるものだけ直せば十分です。</p>
+<div id="form"></div>
+</details>
+<fieldset><legend>設定の書き出し・読み込み</legend>
+<p class="small">別の端末に移すときや、パターン違いを残すときに。</p>
+<div class="btns"><button id="copy" type="button">設定をコピー</button><button id="load" type="button">貼り付けた設定を読み込む</button></div>
+<textarea id="io" aria-label="設定のJSON" placeholder="ここに設定を貼り付け"></textarea>
+<p class="small" id="ioMsg"></p>
+</fieldset>
+</aside>
+
+<section class="b">
+<div class="pad sec">
+<h2 id="rateTitle">住宅ローン金利、どこまで耐えられるか</h2>
+<p id="rateLead"></p>
+<div class="two">
+<div><h3>金利シナリオ別:資金が尽きない確率</h3><div class="bars" id="scen"></div></div>
+<div><h3>毎月の返済額の推移(最大時)</h3><div class="bars" id="scenPay"></div>
+<p class="small" style="margin-top:10px"><span id="ruleNote"></span></p></div>
+</div>
+</div>
+
+<div class="pad sec">
+<h2>繰上返済するか、投資に回すか</h2>
+<p id="ppLead"></p>
+<div class="figs" id="ppCards"></div>
+<p class="small" id="ppNote" style="margin-top:10px"></p>
+</div>
+
+<div class="pad sec">
+<h2>積立額と投資先で、どこまで変わるか</h2>
+<p id="gridLead"></p>
+<div class="scroll"><table id="grid"></table></div>
+<p class="small" style="margin-top:10px">行は「ふだんの積立額」を変えた場合(期間ごとの設定はそのまま)。各マスは「資金が尽きない確率」と、その下に退職時の資産(中央値)。投資先の利回り・値動きは長期の仮の目安で、将来を約束するものではありません。今の設定の行を太字にしています。</p>
+</div>
+
+<div class="pad sec">
+<details><summary>年ごとの明細を見る</summary>
+<p class="small">投資は想定利回りどおりに増えた場合。現預金がマイナスになると、課税口座→NISAの順に取り崩します。</p>
+<div class="scroll" style="max-height:70vh"><table id="tbl"></table></div>
+</details>
+</div>
+
+<div class="pad sec">
+<h2>この計算の前提</h2>
+<ul class="notes">
+<li>1年単位の計算。生活費・教育費・固定資産税・車は物価上昇率で毎年上がります。年金は「物価上昇率 − 0.5%」で増える想定(マクロ経済スライドのおおまかな近似)。</li>
+<li>投資先の利回り・ぶれは、預金0.2%/0、債券中心2%/6%、株式6割のバランス3.5%/11%、全世界株式4.5%/16%の仮の目安。投資は、NISA枠(年間は生涯枠の1/5)を超えた積立を課税口座に入れ、課税口座から取り崩すときに利益の20.315%を税として引きます。取り崩しは課税口座→NISAの順。グラフの資産は税引前の評価額です。iDeCoは入っていません。運用の好不調は、平均=想定利回り、ばらつき=値動きの大きさで500通りの乱数を引いて計算しています。</li>
+<li>「資金が尽きない確率」は500通りのうち、最後まで現預金+投資がマイナスにならなかった割合。「毎月の余裕」「耐えられる金利」は、この確率が80%を保てる範囲で求めています。</li>
+<li>教育費は文部科学省「子供の学習費調査(2023年度)」、大学は国立大の標準額と私立大の平均額をもとにしたおよその年額です(塾・習い事込み、仕送りは含まず)。幼稚園は公立の額。</li>
+<li>児童手当は2024年10月からの制度(0〜2歳 月1.5万円、3歳〜高校生 月1万円、第3子以降 月3万円)。所得制限なし。</li>
+<li>住宅ローン控除は年末残高×0.7%(上限あり)をその年の収入に加えています。繰上返済は年初に、生活防衛資金を超える現預金の範囲で行います。団体信用生命保険・転職や病気などの収入減は入っていません。ローンは元利均等返済。返済額は5年ごと(上限は前回の1.25倍)か毎年見直しを選べ、払いきれない利息は未払利息として繰り越し、最終回に残れば一括で払う計算です。金利は年単位で変わる近似です。</li>
+<li>理論上の目安です。大きな判断の前には、ファイナンシャルプランナー等に数字を見てもらうと安心です。</li>
+</ul>
+</div>
+</section>
+</div>
+
+<script>
+{
+const KEY='okane-route-v1';
+const SAMPLE={age:35,endAge:95,income:680,raise:1.5,retire:65,lump:1500,bridge:180,pension:250,penAge:65,
+living:19,oldRatio:85,special:30,inf:2,
+loanBal:3500,loanYears:32,rate:0.8,loanPay:0,loanRule:'5y',reviewIn:2,rise:0.1,cap:2.0,propTax:25,koujoYears:10,koujoMax:21,
+ppAmt:0,ppEvery:3,ppType:'term',ppRate:0,
+carLoanM:3,carLoanLeft:36,carNext:8,carCycle:10,carPrice:320,carRate:2.5,carKeep:35,carEnd:75,
+cash:400,inv:300,nisaLimit:3600,invest:5,plan:[{from:50,to:55,amt:0}],prod:'world',ret:4.5,vol:16,buffer:6,
+kidLiving:3,kids:[{age:3,course:'privU'},{age:0,course:'pub'}]};
+const PRODS={dep:{n:'預金のまま',d:'0.2%・ぶれ0',ret:0.2,vol:0},bond:{n:'債券中心',d:'2%・ぶれ6%',ret:2,vol:6},bal:{n:'株式6割のバランス',d:'3.5%・ぶれ11%',ret:3.5,vol:11},world:{n:'全世界株式',d:'4.5%・ぶれ16%',ret:4.5,vol:16}};
+const BASIC=[
+['age','世帯主の年齢','歳',1],
+['retire','退職する年齢','歳',1,'積立もここで止まる(下の期間で上書き可)'],
+['income','世帯の手取り年収','万円/年',10,'税・社会保険料を引いた額。共働きなら合計'],
+['living','毎月の生活費','万円/月',1,'ローン・教育費・車を除く'],
+['cash','今の現預金','万円',10],['inv','今の投資の評価額','万円',10,'NISAとそれ以外の口座の合計'],
+['invest','毎月の積立額','万円/月',0.5,'ふだんの額。退職まで続く'],
+['prod','おもな投資先','',null,'利回りとぶれは自動で入ります',[...Object.entries(PRODS).map(([k,v])=>[k,v.n]),['custom','自分で設定']]],
+['loanBal','住宅ローン残高','万円',100,'なければ0'],['loanYears','ローンの残り年数','年',1],
+['rate','ローンの今の金利','%',0.05],
+['loanPay','今の毎月の返済額','万円/月',0.1,'返済予定表の額(ボーナス払いは月割りで足す)。0なら自動計算'],
+['carPrice','車の価格','万円',10,'買い替えるときの値段。車なしなら0']];
+const GROUPS=[
+{t:'働き方と年金',f:[
+['lump','退職金(手取り)','万円',50],
+['raise','手取りの伸び率','%/年',0.1],
+['bridge','退職後〜年金までの収入','万円/年',10,'再雇用・パートなど'],
+['pension','年金(世帯・手取り)','万円/年',10,'今の価値で。ねんきん定期便の見込み額が目安'],['penAge','年金の受け取り開始','歳',1],
+['endAge','何歳まで計算するか','歳',1]]},
+{t:'暮らし',f:[
+['kidLiving','子ども1人の生活費','万円/月',0.5,'教育費以外'],
+['oldRatio','退職後の生活費','%',5,'現役時に対する割合'],
+['special','年間の特別支出','万円/年',5,'旅行・家電・帰省・冠婚葬祭'],
+['inf','物価上昇率','%/年',0.1,'日銀の目標は2%']]},
+{t:'住宅ローンの細かい条件',f:[
+['loanRule','返済額の見直し','',null,'変動金利の多くは5年ごと',[['5y','5年ごと・上限は前回の1.25倍'],['yearly','毎年(上限なし)']]],
+['reviewIn','次の返済額見直しまで','年',1,'0〜4。返済予定表や銀行の通知で確認'],
+['rise','金利の上がり方','%/年',0.05,'上の3つのボタンでも設定できます'],
+['cap','金利の上限','%',0.1],
+['propTax','固定資産税・修繕費など','万円/年',5],
+['koujoYears','住宅ローン控除の残り年数','年',1,'0なら控除なし'],
+['koujoMax','控除の年間上限','万円',1,'例: 21万円']]},
+{t:'繰上返済',f:[
+['ppAmt','1回の繰上返済額','万円',10,'0ならしない。退職の前年まで'],
+['ppEvery','何年ごとに','年',1],
+['ppType','方式','',null,'',[['term','期間短縮'],['pay','返済額軽減']]],
+['ppRate','金利がこれ以上のときだけ','%',0.1,'0なら毎回']]},
+{t:'車',f:[
+['carCycle','買い替えの周期','年',1],['carNext','次の買い替えまで','年',1],
+['carKeep','維持費','万円/年',5,'保険・車検・税・ガソリンなど'],['carEnd','車を手放す年齢','歳',1],
+['carLoanM','今の車ローン','万円/月',0.5],['carLoanLeft','その残り回数','回',1]]},
+{t:'投資の細かい条件',f:[
+['ret','想定利回り','%/年',0.5,'変えると投資先は「自分で設定」に'],
+['vol','値動きの大きさ','%/年',1],
+['nisaLimit','NISAの生涯枠(世帯)','万円',100,'1人1800万円。夫婦なら3600'],
+['buffer','生活防衛資金','か月分',1]]}];
+const COURSES={pub:'公立 → 国公立大',privU:'公立 → 私立大(文系)',privS:'公立 → 私立大(理系)',privJ:'私立中高 → 私立大',none:'公立 → 高校まで'};
+const SCEN=[{n:'据え置き',d:'今の金利のまま',rise:0,cap:null},{n:'ゆるやか上昇',d:'年+0.1%、上限2%',rise:0.1,cap:2},{n:'急上昇',d:'年+0.25%、上限3.5%',rise:0.25,cap:3.5}];
+
+let P;
+try{P=JSON.parse(localStorage.getItem(KEY))}catch(e){P=null}
+if(P&&!P.prod)P.prod='custom';
+P=Object.assign(structuredClone(SAMPLE),P||{});
+const hist=[];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const man=v=>{const a=Math.abs(v);if(a>=10000)return (v/10000).toFixed(a>=100000?1:2)+'億円';return Math.round(v).toLocaleString('ja-JP')+'万円'};
+const ax=v=>{if(v===0)return '0';const a=Math.abs(v);if(a>=10000)return +(v/10000).toFixed(2)+'億';return Math.round(v).toLocaleString('ja-JP')+'万'};
+const man1=v=>(Math.round(v*10)/10).toLocaleString('ja-JP')+'万円';
+
+/* ---------- engine ---------- */
+function edu(ca,c){
+  if(ca>=3&&ca<=5)return 18.5;
+  if(ca>=6&&ca<=11)return 33.6;
+  if(ca>=12&&ca<=14)return c==='privJ'?156:54.2;
+  if(ca>=15&&ca<=17)return c==='privJ'?103:59.8;
+  if(ca>=18&&ca<=21){
+    if(c==='none')return 0;
+    if(c==='pub')return 53.6+(ca===18?28.2:0);
+    if(c==='privS')return 132+(ca===18?25:0);
+    return 95+(ca===18?23:0);
+  }
+  return 0;
+}
+function annuity(B,i,n){return i===0?B/n:B*i/(1-(1+i)**-n)}
+
+function ppCfg(p){return {mode:p.ppAmt>0?'prepay':'none',amt:p.ppAmt,every:p.ppEvery,from:p.age+1,to:p.retire-1,rate:p.ppRate}}
+const TAX=0.20315;
+function sim(p,o={}){
+  const yrs=Math.max(1,p.endAge-p.age);
+  let cash=p.cash,B=p.loanBal,mLeft=Math.round(p.loanYears*12);
+  let fixP=B>0&&mLeft>0?(p.loanPay>0?p.loanPay:annuity(B,p.rate/1200,mLeft)):0,U=0,balloon=null,unpaidMax=0;
+  let nisa=Math.min(p.inv,p.nisaLimit),nCost=nisa,tx=p.inv-nisa,tCost=tx;
+  let carM=p.carLoanM,carLeft=p.carLoanLeft;
+  const kids=[...p.kids].sort((a,b)=>b.age-a.age);
+  const rows=[];let short=null,minTot=Infinity,loanEnd=B>0?null:p.age,taxSum=0,paid=0;
+  const extra=o.extra||0,cfg=o.pp||ppCfg(p),yrLim=p.nisaLimit/5;
+  let usedYr=0;
+  const put=(x,f)=>{const n=Math.max(0,Math.min(x,yrLim-usedYr,p.nisaLimit-nCost));usedYr+=n;nisa+=n*f;nCost+=n;tx+=(x-n)*f;tCost+=x-n};
+  for(let t=0;t<yrs;t++){
+    const age=p.age+t,fx=(1+p.inf/100)**t;
+    let inc=0;
+    if(age<p.retire)inc=p.income*(1+p.raise/100)**t;
+    else if(age<p.penAge)inc=p.bridge;
+    if(age>=p.penAge)inc+=p.pension*(1+Math.max(0,p.inf-0.5)/100)**t;
+    if(age===p.retire)inc+=p.lump;
+    let allow=0,kid=0,eduC=0,kidL=0;
+    kids.forEach((k,ix)=>{
+      const ca=k.age+t;if(ca<0)return;
+      const rank=kids.slice(0,ix).filter(x=>x.age+t<=22).length+1;
+      if(ca<=2)allow+=rank>=3?36:18;else if(ca<=18)allow+=rank>=3?36:12;
+      const lim=k.course==='none'?18:21;
+      if(ca<=lim){kidL+=p.kidLiving*12*fx;eduC+=edu(ca,k.course)*fx}
+    });
+    // mortgage
+    let r=o.rate!=null?o.rate:(p.cap>=p.rate?Math.min(p.rate+p.rise*t,p.cap):p.rate);
+    let loan=0,mPay=0,pp=0,ppInv=0,ded=0,bal1=0;
+    usedYr=0;
+    const i=r/100/12;
+    // 繰上返済(またはその額を投資へ): 年初に、生活防衛資金を超える現預金から
+    if(cfg.mode!=='none'&&cfg.amt>0&&B>0.001&&mLeft>0&&age>=cfg.from&&age<=cfg.to&&(age-cfg.from)%Math.max(1,cfg.every)===0&&r>=cfg.rate){
+      const room=Math.max(0,cash-p.living*p.buffer*fx);
+      if(cfg.mode==='invest'){ppInv=Math.min(cfg.amt,room);cash-=ppInv;put(ppInv,1)}
+      else{
+        pp=Math.min(cfg.amt,room,B+U);cash-=pp;const u=Math.min(U,pp);U-=u;B-=pp-u;
+        if(B<=0.001&&U<=0.001){B=0;U=0;mLeft=0;if(loanEnd===null)loanEnd=age}
+        else if(p.ppType==='pay')fixP=annuity(B,i,mLeft);
+        else if(B*i<fixP)mLeft=Math.max(1,Math.ceil(i===0?B/fixP:-Math.log(1-B*i/fixP)/Math.log(1+i)));
+      }
+    }
+    if((B>0.001||U>0.001)&&mLeft>0){
+      // 返済額の見直し: 5年ごと(上限は前回の1.25倍) か 毎年
+      const five=p.loanRule!=='yearly';
+      const review=five?(t>=p.reviewIn&&(t-p.reviewIn)%5===0&&!(t===0&&p.loanPay>0&&p.reviewIn>0)):!(t===0&&p.loanPay>0);
+      if(review){const want=annuity(B,i,mLeft)+(U>0?U/mLeft:0);fixP=five?Math.min(want,fixP*1.25):want}
+      mPay=fixP;
+      for(let m=0;m<12&&mLeft>0&&(B>0.001||U>0.001);m++){
+        const it=B*i;let pay=fixP;
+        if(pay<it){U+=it-pay}
+        else{let rest=pay-it;const u=Math.min(U,rest);U-=u;rest-=u;if(rest>B){pay-=rest-B;rest=B}B-=rest}
+        loan+=pay;mLeft--;
+      }
+      if(U>unpaidMax)unpaidMax=U;
+      if(mLeft<=0&&(B>0.5||U>0.5)){bal1=B+U;loan+=bal1;if(!balloon)balloon={age,amt:bal1};B=0;U=0}
+      if(B<=0.001&&U<=0.001){B=0;U=0;mLeft=0;if(loanEnd===null)loanEnd=age}
+    }
+    if(t<p.koujoYears)ded=Math.min(B*0.007,p.koujoMax);
+    paid+=loan+pp;
+    const house=loan+p.propTax*fx;
+    // car
+    let car=0;
+    if(age<p.carEnd&&p.carPrice>0){
+      car+=p.carKeep*fx;
+      if(t>=p.carNext&&(t-p.carNext)%Math.max(1,p.carCycle)===0&&p.carPrice>0){
+        carM=annuity(p.carPrice*fx,p.carRate/100/12,60);carLeft=60;
+      }
+    }
+    if(carLeft>0){const n=Math.min(12,carLeft);car+=carM*n;carLeft-=n}
+    kid=kidL+eduC;
+    const livB=(p.living*12*(age>=p.retire?p.oldRatio/100:1)+extra*12)*fx,spc=p.special*fx,liv=livB+spc,propT=p.propTax*fx;
+    const exp=liv+kid+house+car;
+    const contrib=monthlyAt(p,age)*12;
+    const R=o.rets?o.rets[t]:p.ret/100;
+    const bal=inc+allow+ded-exp;
+    cash+=bal-contrib;
+    nisa*=1+R;tx*=1+R;
+    put(contrib,1+R/2);
+    // 取り崩し: 課税口座(利益に20.315%)→NISAの順
+    let taxY=0;
+    if(cash<0&&tx>0){
+      const g=Math.max(0,1-tCost/tx),eff=1-g*TAX,gross=Math.min(tx,-cash/eff);
+      taxY=gross*g*TAX;tCost-=tCost*gross/tx;tx-=gross;cash+=gross*eff;
+    }
+    if(cash<0&&nisa>0){const take=Math.min(-cash,nisa);nCost-=nCost*take/nisa;nisa-=take;cash+=take}
+    taxSum+=taxY;
+    if(cash<-0.5&&short===null)short=age;
+    const inv=nisa+tx,tot=cash+inv;if(tot<minTot)minTot=tot;
+    rows.push({livB,spc,propT,eduC,kidL,loanB:B+U,unpaid:U,bal1,age,t,lump:age===p.retire?p.lump:0,inc:inc+allow+ded,exp,liv,kid,house,loan,mPay,pp,ppInv,ded,car,bal,contrib,cash,nisa,tx,inv,tot,r,taxY,lowCash:cash<p.living*p.buffer*fx});
+  }
+  return {rows,short,minTot,loanEnd,tax:taxSum,interest:paid-p.loanBal,balloon,unpaidMax};
+}
+
+/* seeded normal draws, reused so results are stable */
+const RUNS=500,SOLVE=200;
+let Z=null,Zy=0;
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function draws(yrs){
+  if(Z&&Zy>=yrs)return Z;
+  const r=rng(20261212);Z=[];Zy=yrs;
+  for(let k=0;k<RUNS;k++){const a=new Float64Array(yrs);for(let t=0;t<yrs;t++){const u=1-r(),v=r();a[t]=Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}Z.push(a)}
+  return Z;
+}
+function retsFor(p,n){
+  const yrs=Math.max(1,p.endAge-p.age),z=draws(yrs),s=p.vol/100,mu=Math.log(1+p.ret/100)-s*s/2;
+  return z.slice(0,n).map(a=>Array.from(a.slice(0,yrs),x=>Math.exp(mu+s*x)-1));
+}
+function mc(p,o,R){
+  let ok=0;const res=[];
+  for(const rets of R){const s=sim(p,Object.assign({},o,{rets}));if(s.short===null)ok++;res.push(s)}
+  return {prob:ok/R.length,res};
+}
+function solve(f,lo,hi,it=18){
+  if(!f(lo))return {v:lo,state:'below'};
+  if(f(hi))return {v:hi,state:'above'};
+  for(let k=0;k<it;k++){const m=(lo+hi)/2;if(f(m))lo=m;else hi=m}
+  return {v:lo,state:'ok'};
+}
+const pct=(arr,q)=>{const s=[...arr].sort((a,b)=>a-b);return s[Math.min(s.length-1,Math.floor(q*(s.length-1)))]};
+
+/* ---------- form ---------- */
+function field([k,l,u,step,hint,opts]){
+  const c=opts?`<select id="f-${k}" data-k="${k}">${opts.map(([v,t])=>`<option value="${v}"${P[k]===v?' selected':''}>${t}</option>`).join('')}</select>`:`<input type="number" id="f-${k}" data-k="${k}" step="${step}" inputmode="decimal" value="${P[k]}">`;
+  return `<div class="row"><label for="f-${k}">${l}${hint?`<i>${hint}</i>`:''}</label><div class="inp">${c}<span>${u}</span></div></div>`;
+}
+$('basic').innerHTML=BASIC.map(d=>field(d)+(d[0]==='invest'?`<div style="margin:4px 0 10px"><p class="small" style="margin:0">期間ごとに変える(その期間はふだんの額の代わりにこの額。0で積立休止)</p><div id="plans"></div><div class="btns"><button id="addPlan" type="button">期間を追加</button></div></div>`:'')+(d[0]==='rate'?`<p class="small" style="margin:8px 0 0">この先の金利は?</p><div class="seg" id="rateSeg">${SCEN.map((s,i)=>`<button type="button" data-s="${i}">${s.n}</button>`).join('')}</div>`:'')).join('');
+$('form').innerHTML=GROUPS.map(g=>`<fieldset><legend>${g.t}</legend>${g.f.map(field).join('')}</fieldset>`).join('');
+
+function renderKids(){
+  $('kids').innerHTML=P.kids.map((k,i)=>`<div class="kid"><div><label for="ka-${i}">第${i+1}子の年齢</label><input type="number" id="ka-${i}" data-kid="${i}" data-f="age" step="1" value="${k.age}"></div><div><label for="kc-${i}">進路</label><select id="kc-${i}" data-kid="${i}" data-f="course">${Object.entries(COURSES).map(([v,t])=>`<option value="${v}"${v===k.course?' selected':''}>${t}</option>`).join('')}</select></div><button type="button" data-del="${i}" aria-label="第${i+1}子を削除">×</button></div>`).join('')||'<p class="small">子どもなし</p>';
+}
+function renderPlans(){
+  $('plans').innerHTML=(P.plan||[]).map((x,i)=>`<div class="plan">${[['from','何歳から'],['to','何歳まで'],['amt','月額(万円)']].map(([f,l])=>`<div><label for="pl-${f}-${i}">${l}</label><input type="number" id="pl-${f}-${i}" data-plan="${i}" data-f="${f}" step="${f==='amt'?0.5:1}" inputmode="decimal" value="${x[f]}"></div>`).join('')}<button type="button" data-pdel="${i}" aria-label="期間${i+1}を削除">×</button></div>`).join('');
+}
+function monthlyAt(p,age){let a=age<p.retire?p.invest:0;for(const x of p.plan||[])if(age>=x.from&&age<=x.to)a=x.amt;return a}
+function syncForm(){
+  renderPlans();
+  document.querySelectorAll('[data-k]').forEach(el=>{el.value=P[el.dataset.k]});
+  renderKids();
+}
+function push(){hist.push(JSON.stringify(P));if(hist.length>60)hist.shift()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}}
+
+let tm;
+function changed(){save();clearTimeout(tm);tm=setTimeout(run,120)}
+let editing=false;
+document.addEventListener('focusin',e=>{if(e.target.matches('[data-k],[data-kid],[data-plan]')&&!editing){push();editing=true}});
+document.addEventListener('focusout',()=>{editing=false});
+document.addEventListener('input',e=>{
+  const el=e.target;
+  if(el.dataset.k&&el.tagName==='SELECT'){P[el.dataset.k]=el.value;if(el.dataset.k==='prod'&&PRODS[el.value]){P.ret=PRODS[el.value].ret;P.vol=PRODS[el.value].vol;syncForm()}changed()}
+  else if(el.dataset.k){const v=parseFloat(el.value);if(!isNaN(v)){P[el.dataset.k]=v;if(el.dataset.k==='ret'||el.dataset.k==='vol'){P.prod='custom';$('f-prod').value='custom'}changed()}}
+  else if(el.dataset.plan){const v=parseFloat(el.value);if(!isNaN(v)){P.plan[+el.dataset.plan][el.dataset.f]=v;changed()}}
+  else if(el.dataset.kid){const k=P.kids[+el.dataset.kid];if(el.dataset.f==='age'){const v=parseInt(el.value);if(!isNaN(v)){k.age=v;changed()}}else{k.course=el.value;changed()}}
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.pdel!=null){push();P.plan.splice(+b.dataset.pdel,1);renderPlans();changed()}
+  else if(b.id==='addPlan'){push();P.plan=P.plan||[];const a=P.age+5;P.plan.push({from:a,to:a+4,amt:0});renderPlans();changed()}
+  else if(b.dataset.del!=null){push();P.kids.splice(+b.dataset.del,1);renderKids();changed()}
+  else if(b.dataset.s!=null){push();const s=SCEN[+b.dataset.s];P.rise=s.rise;P.cap=s.cap??P.rate;syncForm();changed()}
+});
+$('addKid').onclick=()=>{push();P.kids.push({age:-1,course:'pub'});renderKids();changed()};
+$('undo').onclick=()=>{if(!hist.length)return;P=JSON.parse(hist.pop());syncForm();changed()};
+$('reset').onclick=()=>{push();P=structuredClone(SAMPLE);syncForm();changed()};
+$('copy').onclick=async()=>{const t=JSON.stringify(P);$('io').value=t;try{await navigator.clipboard.writeText(t);$('ioMsg').textContent='コピーしました。'}catch(e){$('io').select();$('ioMsg').textContent='下の欄を選択しました。手動でコピーしてください。'}};
+$('load').onclick=()=>{try{const o=JSON.parse($('io').value);if(typeof o!=='object'||!o)throw 0;push();P=Object.assign(structuredClone(SAMPLE),o);if(!Array.isArray(P.kids))P.kids=[];if(!Array.isArray(P.plan))P.plan=[];syncForm();changed();$('ioMsg').textContent='読み込みました。'}catch(e){$('ioMsg').textContent='読み込めませんでした。コピーした設定をそのまま貼り付けてください。'}};
+
+/* ---------- charts ---------- */
+const NS='http://www.w3.org/2000/svg';
+let R0=null;
+function axisY(lo,hi){
+  const span=hi-lo,raw=span/5,mag=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(x=>x*mag).find(x=>x>=raw);
+  const out=[];for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st)out.push(v);return out;
+}
+let view='route';try{view=localStorage.getItem('okane-view')||'route'}catch(e){}
+const SP=[['livB','生活費','--liv'],['spc','特別支出','--spc'],['loan','住宅ローン','--brown'],['propT','税・修繕','--ptx'],['eduC','教育費','--edu'],['kidL','子の生活費','--kl'],['car','車','--car'],['pp','繰上返済','--pp']];
+const AS=[['cash','現預金','--cash'],['nisa','NISA','--nisa'],['tx','課税口座','--tax']];
+const NOTE={route:'太い線は投資がふつうに推移した場合の資産(現預金+投資)の中央値。茶色の帯は運用の好不調で10回中8回が収まる幅。水色の海に沈むと資金ショート。',
+assets:'投資が想定利回りどおりに増えた場合の、資産の置き場所ごとの内訳。点線は住宅ローンの残り。現預金がマイナスになった分は海の中に赤で出ます。',
+spend:''};
+function setView(v){view=v;try{localStorage.setItem('okane-view',v)}catch(e){}
+  document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));
+  const k=v==='route'?[['','資産(中央値)','--mag'],['','好調〜不調の幅','--brown']]:v==='assets'?[...AS,['','ローン残高(点線)','--ink']]:[...SP,['','収入(線)','--mag']];
+  $('mkey').innerHTML=k.map(([,n,c])=>`<span style="--c:var(${c})">${n}</span>`).join('');
+  $('mnote').textContent=v==='spend'?(R0?R0.cfText:''):NOTE[v];
+  $('readout').textContent='グラフに触れると、その年齢の内訳が出ます';
+  drawMain();
+}
+$('views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
+function drawMain(){
+  const svg=$('main');if(!R0)return;
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const {det,band,ev}=R0,rows=det.rows,ages=rows.map(r=>r.age),n=ages.length;
+  const L=W<500?50:60,Rm=12,T=58,Bm=26;
+  const p50=band.map(b=>b[1]);
+  let hi,lo;
+  if(view==='route'){hi=Math.max(...p50,...rows.map(r=>r.tot))*1.35;lo=Math.min(0,...band.map(b=>b[0]));lo=Math.max(lo,-hi*0.6);if(lo>-hi*0.12)lo=-hi*0.12}
+  else if(view==='assets'){hi=Math.max(...rows.map(r=>Math.max(0,r.cash)+r.nisa+r.tx),...rows.map(r=>r.loanB),P.loanBal||0)*1.12;lo=Math.min(0,...rows.map(r=>r.cash));lo=Math.max(lo,-hi*0.6);if(lo>-hi*0.08)lo=-hi*0.08}
+  else{hi=Math.max(...rows.map(r=>Math.max(SP.reduce((a,[k])=>a+r[k],0),r.inc-r.lump)))*1.1;lo=0}
+  const bw=(W-L-Rm)/n;
+  const x=view==='spend'?a=>L+(a-ages[0]+0.5)*bw:a=>L+(a-ages[0])/(ages.at(-1)-ages[0]||1)*(W-L-Rm);
+  const y=v=>T+(hi-Math.max(lo,Math.min(hi,v)))/(hi-lo)*(H-T-Bm);
+  const pts=arr=>arr.map((v,i)=>`${x(ages[i]).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const area=(top,bot,c,op=1)=>`<polygon points="${pts(top)} ${pts(bot).split(' ').reverse().join(' ')}" fill="var(${c})" opacity="${op}"/>`;
+  let s=`<defs><clipPath id="clp"><rect x="${L}" y="${T}" width="${W-L-Rm}" height="${H-T-Bm}"/></clipPath></defs>`;
+  if(lo<0){s+=`<rect x="${L}" y="${y(0)}" width="${W-L-Rm}" height="${H-Bm-y(0)}" fill="var(--sea)"/>`;
+    s+=`<text x="${W-Rm-8}" y="${H-Bm-8}" text-anchor="end" font-size="13" fill="var(--seaInk)" font-weight="600">資金ショート</text>`}
+  for(const v of axisY(lo,hi)){const yy=y(v);s+=`<line x1="${L}" x2="${W-Rm}" y1="${yy}" y2="${yy}" stroke="${v===0?'var(--seaInk)':'var(--line)'}" stroke-width="${v===0?1.5:1}"/><text x="${L-6}" y="${yy+4}" text-anchor="end" font-size="12" fill="var(--sub)">${esc(ax(v))}</text>`}
+  const step=n>40?10:5;
+  for(const a of ages)if(a%step===0)s+=`<text x="${x(a)}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--sub)">${a}歳</text>`;
+  s+=`<g clip-path="url(#clp)">`;
+  if(view==='route'){
+    s+=area(band.map(b=>b[2]),band.map(b=>b[0]),'--brown',.16);
+    s+=`<polyline points="${pts(band.map(b=>b[2]))}" fill="none" stroke="var(--brown)" stroke-width="1.2" stroke-dasharray="4 4"/>`;
+    s+=`<polyline points="${pts(band.map(b=>b[0]))}" fill="none" stroke="var(--brown)" stroke-width="1.2" stroke-dasharray="4 4"/>`;
+    s+=`<polyline points="${pts(p50)}" fill="none" stroke="var(--mag)" stroke-width="3.5" stroke-linejoin="round"/>`;
+  }else if(view==='assets'){
+    const zero=rows.map(()=>0),c0=rows.map(r=>Math.max(0,r.cash)),c1=rows.map((r,i)=>c0[i]+r.nisa),c2=rows.map((r,i)=>c1[i]+r.tx);
+    s+=area(c0,zero,'--cash')+area(c1,c0,'--nisa')+area(c2,c1,'--tax');
+    if(rows.some(r=>r.cash<0))s+=area(rows.map(r=>Math.min(0,r.cash)),zero,'--mag',.85);
+    if(P.loanBal>0)s+=`<polyline points="${pts(rows.map(r=>r.loanB))}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 4"/>`;
+  }else{
+    rows.forEach((r,i)=>{let acc=0;const x0=L+i*bw+bw*0.1,w=Math.max(1,bw*0.8);
+      for(const [k,,c] of SP){const v=r[k];if(v<=0)continue;s+=`<rect x="${x0.toFixed(1)}" y="${y(acc+v).toFixed(1)}" width="${w.toFixed(1)}" height="${(y(acc)-y(acc+v)).toFixed(1)}" fill="var(${c})"/>`;acc+=v}});
+    s+=`<polyline points="${pts(rows.map(r=>r.inc-r.lump))}" fill="none" stroke="var(--mag)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  }
+  s+=`</g>`;
+  const lv=[-1e9,-1e9,-1e9];
+  ev.filter(e=>e.age>=ages[0]&&e.age<=ages.at(-1)).sort((a,b)=>a.age-b.age).forEach(e=>{
+    const xx=x(e.age);let k=lv.findIndex(v=>xx-v>92);if(k<0)k=lv.indexOf(Math.min(...lv));lv[k]=xx;
+    const ly=14+k*17,anc=xx>W-70?'end':xx<L+40?'start':'middle';
+    s+=`<line x1="${xx}" x2="${xx}" y1="${ly+4}" y2="${H-Bm}" stroke="${e.bad?'var(--mag)':'var(--ink)'}" stroke-width="1" stroke-dasharray="2 3" opacity=".55"/>`;
+    s+=`<text x="${xx}" y="${ly}" text-anchor="${anc}" font-size="12.5" font-weight="${e.bad?800:600}" fill="${e.bad?'var(--mag)':'var(--ink)'}">${esc(e.t)}</text>`;
+  });
+  const lab=(xx,yy,t,c,w=800)=>`<text x="${xx}" y="${yy}" font-size="13" font-weight="${w}" fill="var(${c})" text-anchor="middle" paint-order="stroke" stroke="var(--bg)" stroke-width="4">${t}</text>`;
+  if(view==='route'){
+    const li=Math.floor(n*0.42),lj=Math.floor(n*0.7);
+    s+=lab(x(ages[li]),y(p50[li])-10,'資産(中央)','--mag');
+    if(band[lj][2]<hi)s+=lab(x(ages[lj]),y(band[lj][2])-6,'好調な場合','--brown',400);
+    s+=lab(x(ages[lj]),Math.min(H-Bm-4,y(band[lj][0])+16),'不調な場合','--brown',400);
+  }else if(view==='assets'&&P.loanBal>0){
+    const li=Math.max(1,Math.floor(n*0.1));if(rows[li].loanB>0)s+=lab(x(ages[li]),y(rows[li].loanB)-8,'ローン残高','--ink');
+  }else if(view==='spend'){
+    rows.forEach((r,i)=>{if(r.lump>0){const xx=x(r.age);s+=`<text x="${xx}" y="${y(r.inc-r.lump)-10}" text-anchor="${xx>W-120?'end':'middle'}" font-size="12.5" font-weight="600" fill="var(--mag)" paint-order="stroke" stroke="var(--bg)" stroke-width="4">退職金 +${esc(man(r.lump))}は別</text>`}});
+  }
+  s+=`<line id="hl" x1="0" x2="0" y1="${T}" y2="${H-Bm}" stroke="var(--ink)" opacity="0"/><circle id="hd" r="5" fill="var(--mag)" opacity="0"/>`;
+  s+=`<rect x="${L}" y="0" width="${W-L-Rm}" height="${H}" fill="transparent" id="hit"/>`;
+  svg.innerHTML=s;
+  const hit=svg.querySelector('#hit'),hl=svg.querySelector('#hl'),hd=svg.querySelector('#hd');
+  const mv=evt=>{
+    const bx=svg.getBoundingClientRect(),px=evt.clientX-bx.left;
+    const i=Math.max(0,Math.min(n-1,view==='spend'?Math.floor((px-L)/bw):Math.round((px-L)/(W-L-Rm)*(n-1))));
+    const r=rows[i],xx=x(ages[i]);hl.setAttribute('x1',xx);hl.setAttribute('x2',xx);hl.setAttribute('opacity',.4);
+    const parts=(list)=>list.filter(([k])=>Math.abs(r[k])>=0.5).map(([k,nm,c])=>`<span style="color:var(${c==='--liv'||c==='--spc'?'--ink':c})">${nm}</span> ${esc(man(r[k]))}`).join('・');
+    if(view==='route'){hd.setAttribute('cx',xx);hd.setAttribute('cy',y(p50[i]));hd.setAttribute('opacity',1);
+      $('readout').innerHTML=`<b>${r.age}歳</b> 資産 <b>${esc(man(p50[i]))}</b>(不調なら ${esc(man(band[i][0]))})・年間収支 <b class="${r.bal<0?'warn':''}">${r.bal>=0?'+':''}${esc(man(r.bal))}</b>${r.loan>0?`・ローン月 ${esc(man1(r.mPay))}(金利${r.r.toFixed(2)}%)`:''}`}
+    else if(view==='assets'){hd.setAttribute('opacity',0);
+      $('readout').innerHTML=`<b>${r.age}歳</b> 合計 <b>${esc(man(r.tot))}</b>:${parts(AS)}${r.loanB>0?`・ローン残高 ${esc(man(r.loanB))}`:''}`}
+    else{hd.setAttribute('opacity',0);const tot=SP.reduce((a,[k])=>a+r[k],0);
+      $('readout').innerHTML=`<b>${r.age}歳</b> 出費 <b>${esc(man(tot))}</b>(月${esc(man1(tot/12))}):${parts(SP)}・収入 ${esc(man(r.inc))}`}
+  };
+  hit.addEventListener('pointermove',mv);hit.addEventListener('pointerdown',mv);
+}
+const roM=new ResizeObserver(drawMain);roM.observe($('main'));
+
+/* ---------- run ---------- */
+function run(){
+  const p=P;
+  if(!(p.endAge>p.age)){ $('verdict').textContent='「何歳まで計算するか」は今の年齢より大きくしてください。';return }
+  const det=sim(p);
+  const Rall=retsFor(p,RUNS),Rs=Rall.slice(0,SOLVE);
+  const {prob,res}=mc(p,{},Rall);
+  const yrs=det.rows.length;
+  const band=det.rows.map((_,t)=>{const v=res.map(s=>s.rows[t].tot);return [pct(v,0.1),pct(v,0.5),pct(v,0.9)]});
+  const shorts=res.map(s=>s.short).filter(x=>x!==null);
+  const shortMed=shorts.length>=res.length/2?pct(shorts,0.5):null;
+  const shortWorst=shorts.length?pct(res.map(s=>s.short??1e9),0.1):null;
+  const ok=o=>mc(p,o,Rs).prob>=0.8;
+  const slack=solve(x=>ok({extra:x}),-60,60,16);
+  const rateTol=solve(r=>ok({rate:r}),0,12,16);
+
+  // events
+  const ev=[];
+  if(det.balloon)ev.push({age:det.balloon.age,t:'ローン一括返済',bad:true});
+  else if(det.loanEnd!==null)ev.push({age:det.loanEnd,t:'ローン完済'});
+  ev.push({age:p.retire,t:'退職'});
+  if(p.penAge!==p.retire)ev.push({age:p.penAge,t:'年金開始'});
+  [...p.kids].sort((a,b)=>b.age-a.age).forEach((k,i)=>{const a=p.age+18-k.age;if(k.course!=='none'&&a>p.age)ev.push({age:a,t:`第${i+1}子 大学`})});
+  if(shortMed!==null)ev.push({age:shortMed,t:`${shortMed}歳 資金切れ`,bad:true});
+  R0={det,band,ev};
+
+  // verdict
+  const pr=Math.round(prob*100);
+  const slackTxt=slack.state==='above'?'毎月60万円以上':`毎月約${man1(Math.abs(slack.v))}`;
+  let v;
+  if(prob>=0.8){
+    v=`このままなら、${p.endAge}歳まで資金は<b>尽きない見込み</b>です。運用が不調でも10回中${Math.round(prob*10)}回は乗り切れ、${slackTxt}までなら支出を増やせる余裕があります。`;
+  }else{
+    const when=shortMed!==null?`${shortMed}歳ごろ`:(shortWorst!==null?`運用が不調だと${shortWorst}歳ごろ`:'');
+    v=`このままだと、<b>${when}に資金が尽きる</b>おそれがあります(乗り切れるのは10回中${Math.round(prob*10)}回)。`+(slack.state==='below'?'支出の大きな見直しが必要です。':`${slackTxt}の支出削減か収入増で、10回中8回は乗り切れる計画になります。`);
+  }
+  $('verdict').innerHTML=v;
+
+  // figures
+  const r0=det.rows[0];
+  const monthly=(r0.bal-r0.contrib)/12;
+  const loanRows=det.rows.filter(r=>r.loan>0&&r.age<p.retire);
+  const burden=r=>r.loan/r.inc*100;
+  const b0=r0.loan>0?burden(r0):0;
+  const peak=loanRows.reduce((m,r)=>burden(r)>burden(m)?r:m,loanRows[0]||r0);
+  const bp=loanRows.length?burden(peak):0;
+  const ri=Math.min(yrs-1,Math.max(0,p.retire-p.age));
+  const worstY=det.rows.filter(r=>r.age<p.retire).reduce((m,r)=>r.bal<m.bal?r:m,r0);
+  const lowCash=det.rows.find(r=>r.lowCash&&r.age<p.retire);
+  // 投資(NISA+課税口座)の手取りでローン残高を一括返済できるようになる年齢
+  const cover=res.map(s=>{const r=s.rows.find(r=>r.loanB>0&&(r.nisa+r.tx*(1-TAX*0.5))>=r.loanB);return r?r.age:(s.rows.some(r=>r.loanB>0)?1e9:null)}).filter(v=>v!==null);
+  const cov50=cover.length?pct(cover,0.5):null,cov90=cover.length?pct(cover,0.9):null;
+  const figs=[
+    {k:'資金が尽きない確率',v:pr+'%',c:prob>=0.8?'good':'warn',n:`500通りの運用結果のうち`},
+    {k:'今の毎月の黒字(積立後)',v:(monthly>=0?'+':'')+man1(monthly),c:monthly<0?'warn':'',n:`積立${man1(r0.contrib/12)}とは別に現預金に残る額`},
+    {k:'安心して使える上乗せ',v:(slack.v>=0?'+':'−')+(slack.state==='above'?'60万円超':man1(Math.abs(slack.v))),c:slack.v<0?'warn':'good',n:slack.v>=0?'毎月これだけ支出を増やしても8割安全':'毎月これだけ減らすと8割安全'},
+    {k:'返済負担率(手取り比)',v:`${b0.toFixed(0)}% → ${bp.toFixed(0)}%`,c:bp>30?'warn':'',n:loanRows.length?`最大は${peak.age}歳。25%以内が目安`:'ローンなし'},
+    {k:'いちばん苦しい年',v:`${worstY.age}歳`,c:worstY.bal<0?'warn':'',n:`年間収支 ${worstY.bal>=0?'+':''}${man(worstY.bal)}${lowCash?`/${lowCash.age}歳で現預金が防衛資金を割る`:''}`},
+    ...(p.loanBal>0?[{k:'投資でローンを完済できる年齢',v:cov50>=1e9?'届かない':`${cov50}歳`,c:cov50>=1e9?'warn':'good',n:cov50>=1e9?'完済まで投資が残高を上回らない':`投資(税引後)が残高を初めて上回る。運用が不調だと${cov90>=1e9?'完済まで届かない':cov90+'歳'}`}]:[]),
+    {k:`退職時(${p.retire}歳)の資産`,v:man(band[ri][1]),c:'',n:`不調な場合 ${man(band[ri][0])}/${p.endAge}歳で ${man(band.at(-1)[1])}`}
+  ];
+  $('figs').innerHTML=figs.map(f=>`<div class="fig"><div class="k">${esc(f.k)}</div><div class="v ${f.c}">${esc(f.v)}</div><div class="n">${esc(f.n)}</div></div>`).join('');
+
+  // rate section
+  document.querySelectorAll('#rateSeg button').forEach((b,i)=>{const s=SCEN[i];b.setAttribute('aria-pressed',String(s.rise===P.rise&&(s.cap??P.rate)===P.cap))});
+  if(p.loanBal>0){
+    let lead;
+    if(rateTol.state==='below')lead=`今の金利(${p.rate}%)のまま続いても、10回中8回乗り切れる水準に届いていません。ローンより先に、毎月の収支の見直しが必要です。`;
+    else if(rateTol.state==='above')lead=`金利が<b class="good">12%</b>になっても、10回中8回は資金が尽きない計算です。ローンが家計を壊す心配はかなり小さいと言えます。`;
+    else lead=`金利がいきなり<b class="${rateTol.v<p.cap+0.5?'warn':'good'}">${rateTol.v.toFixed(2)}%</b>になってそのまま続いても、10回中8回は資金が尽きません。今の想定の上限は${Math.max(p.cap,p.rate)}%です。`;
+    if(det.balloon)lead+=` <b class="warn">ただし今の設定では、返済額の上限(1.25倍)のせいで利息を払いきれず、${det.balloon.age}歳の最終回に約${man(det.balloon.amt)}の一括返済が残ります。</b>`;
+    else if(det.unpaidMax>1)lead+=` 途中で最大${man(det.unpaidMax)}の未払利息が出ますが、完済までに解消します。`;
+    $('rateLead').innerHTML=lead;
+    $('ruleNote').textContent=p.loanRule==='yearly'?'返済額を毎年見直す前提です(固定金利や、5年ルールのない変動金利)。金利が上がると翌年からすぐ毎月の額に響きます。':`変動金利の「5年ルール」(返済額は5年間据え置き、次の見直しは${p.reviewIn}年後)と「125%ルール」(上がっても前回の1.25倍まで)で計算しています。毎月の額は急には増えませんが、払いきれない利息は「未払利息」として後回しになり、最後に一括で残ることがあります。`;
+    const sc=SCEN.map(s=>{const q=Object.assign({},p,{rise:s.rise,cap:s.cap??p.rate});const d=sim(q);const m=mc(q,{},Rs);return {s,prob:m.prob,peak:Math.max(...d.rows.map(r=>r.mPay)),total:d.rows.reduce((a,r)=>a+r.loan,0),bl:d.balloon}});
+    const mine={s:{n:'あなたの設定',d:`年+${p.rise}%、上限${Math.max(p.cap,p.rate)}%`},prob,peak:Math.max(...det.rows.map(r=>r.mPay)),total:det.rows.reduce((a,r)=>a+r.loan,0),bl:det.balloon};
+    const all=[...sc,mine];
+    $('scen').innerHTML=all.map(o=>`<div class="bar"><div class="t">${esc(o.s.n)}<i>${esc(o.s.d)}</i></div><div class="track"><div class="fill${o.prob<0.8?' mag':''}" style="width:${Math.max(4,o.prob*100)}%">${Math.round(o.prob*100)}%</div></div></div>`).join('');
+    const mx=Math.max(...all.map(o=>o.peak));
+    $('scenPay').innerHTML=all.map(o=>`<div class="bar"><div class="t">${esc(o.s.n)}<i>総返済 ${esc(man(o.total))}${o.bl?`<br><span class="warn">${o.bl.age}歳で一括${esc(man(o.bl.amt))}</span>`:''}</i></div><div class="track"><div class="fill" style="width:${Math.max(4,o.peak/mx*100)}%">${esc(man1(o.peak))}</div></div></div>`).join('');
+  }else{
+    $('rateLead').textContent='住宅ローンの残高が0なので、金利の影響はありません。';$('scen').innerHTML='';$('scenPay').innerHTML='';
+  }
+
+
+  // prepay vs invest
+  const base=ppCfg(p),own=p.ppAmt>0;
+  const c0=own?base:{amt:100,every:3,from:p.age+1,to:Math.min(p.retire-1,p.age+25),rate:0};
+  const thr=p.ppRate>0?p.ppRate:Math.max(1.5,p.rate+0.5);
+  const STR=[
+    {n:'繰上返済しない',d:'お金は現預金に置いておく',pp:{...c0,mode:'none'}},
+    {n:'繰上返済する',d:`${c0.amt}万円を${c0.every}年ごと(${c0.from}〜${c0.to}歳)`,pp:{...c0,mode:'prepay',rate:0}},
+    {n:'同じ額を投資に回す',d:'返すはずの額を積立に上乗せ',pp:{...c0,mode:'invest',rate:0}},
+    {n:`金利${thr}%以上なら返す`,d:'それまでは現預金に置く',pp:{...c0,mode:'prepay',rate:thr}}];
+  const so=STR.map(x=>{const d=sim(p,{pp:x.pp});const m=mc(p,{pp:x.pp},Rs);const fin=m.res.map(r=>r.rows.at(-1).tot);return {...x,prob:m.prob,p50:pct(fin,0.5),p10:pct(fin,0.1),int:d.interest,end:d.loanEnd}});
+  if(p.loanBal>0){
+    const bestP=so.reduce((a,b)=>b.prob>a.prob+0.005?b:a),bestM=so.reduce((a,b)=>b.p50>a.p50?b:a),bestL=so.reduce((a,b)=>b.p10>a.p10?b:a);
+    $('ppLead').innerHTML=(own?'':'繰上返済は未設定なので、例として100万円を3年ごとに出した場合で比べています。')+
+      `平均的には<b>「${esc(bestM.n)}」</b>が最も資産を残し、運用が不調なときに強いのは<b>「${esc(bestL.n)}」</b>です。`+
+      (p.rate<p.ret?`今の金利${p.rate}%は想定利回り${p.ret}%より低いので、返すより増やすほうが期待値では有利になりやすい一方、繰上返済は「確実に${p.rate}%の利息を消す」守りの手です。`:`金利${p.rate}%が想定利回り${p.ret}%以上なので、繰上返済が有利になりやすい状況です。`);
+    $('ppCards').innerHTML=so.map(o=>`<div class="fig"><div class="k">${esc(o.n)}<br>${esc(o.d)}</div><div class="v ${o===bestP?'good':''}">${Math.round(o.prob*100)}%</div><div class="n">尽きない確率<br>${p.endAge}歳の資産 ${esc(man(o.p50))}(不調時 ${esc(man(o.p10))})<br>利息 ${esc(man(o.int))}・完済 ${o.end??'—'}歳</div></div>`).join('');
+    $('ppNote').textContent=(p.koujoYears>0?`住宅ローン控除(残り${p.koujoYears}年)の間は、残高が減るほど戻るお金も減るため、控除期間中の繰上返済は損になりやすい点も計算に入っています。`:'')+'繰上返済したお金は戻ってきません。教育費や車の出費の前に現預金を減らしすぎないよう、生活防衛資金を残す範囲でだけ実行する前提です。';
+  }else{$('ppLead').textContent='住宅ローンがないので、比べる必要はありません。';$('ppCards').innerHTML='';$('ppNote').textContent=''}
+
+  // contribution x product grid
+  const PROD=['dep','bond','bal','world'].map(k=>PRODS[k]);
+  const amts=[...new Set([Math.max(0,p.invest-3),p.invest,p.invest+3,p.invest+6].map(v=>Math.round(v*10)/10))];
+  const ri2=Math.min(yrs-1,Math.max(0,p.retire-p.age));
+  const cell=PROD.map(pr=>{const Rp=retsFor(Object.assign({},p,pr),SOLVE);return amts.map(a=>{const q=Object.assign({},p,pr,{invest:a});const m=mc(q,{},Rp);return {prob:m.prob,ret:pct(m.res.map(r=>r.rows[ri2].tot),0.5)}})});
+  $('grid').innerHTML=`<thead><tr><th>毎月の積立</th>${PROD.map(pr=>`<th>${pr.n}<br><small>${pr.d}</small></th>`).join('')}</tr></thead><tbody>${amts.map((a,j)=>`<tr class="${a===p.invest?'cur':''}"><td>${esc(man1(a))}</td>${PROD.map((_,k)=>{const c=cell[k][j];return `<td class="${c.prob<0.8?'neg':''}"><b>${Math.round(c.prob*100)}%</b><small>${esc(man(c.ret))}</small></td>`}).join('')}</tr>`).join('')}</tbody>`;
+  const cur=cell.map(c=>c[amts.indexOf(p.invest)]);
+  $('gridLead').innerHTML=`ふだんの積立${man1(p.invest)}で比べると、預金のままなら尽きない確率<b>${Math.round(cur[0].prob*100)}%</b>・退職時${man(cur[0].ret)}、全世界株式なら<b>${Math.round(cur[3].prob*100)}%</b>・退職時${man(cur[3].ret)}。株式は平均では大きく増える代わりに、出費が重なる時期に下がると苦しくなります。`+(cur[3].ret>cur[0].ret&&cur[3].prob<cur[0].prob?'「増やす力」と「崩れにくさ」の釣り合いで選ぶのが基本で、近いうちに使うお金(教育費など)は預金、20年以上使わないお金を株式に、と分けると両方を取りやすくなります。':'')+`NISA枠(世帯${man(p.nisaLimit)})を超えた分は利益に約20%の税がかかります。`;
+  // cash flow lead
+  const neg=det.rows.filter(r=>r.bal<0&&r.age<p.retire);
+  R0.cfText=(neg.length?`現役のうち${neg.length}年は支出が収入を上回ります(${neg[0].age}歳〜)。多くは教育費か車の買い替えが重なる年です。その年は貯金・投資から補う前提です。`:'現役中は毎年、収入が支出を上回っています。差額が積立と貯金に回ります。')+'金額は物価上昇込みの、その年の額です。';
+
+  // table
+  const h=['年齢','収入','支出','うち住居','うち子ども','ローン月額','金利','繰上返済','積立(月)','年間収支','現預金','NISA','課税口座','合計'];
+  $('tbl').innerHTML=`<thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${det.rows.map(r=>{
+    const c=v=>`<td class="${v<0?'neg':''}">${Math.round(v).toLocaleString('ja-JP')}</td>`;
+    return `<tr class="${ev.some(e=>e.age===r.age)?'mark':''}"><td>${r.age}</td>${c(r.inc)}${c(r.exp)}${c(r.house)}${c(r.kid)}<td>${r.mPay?man1(r.mPay).replace('万円',''):'—'}</td><td>${r.mPay?r.r.toFixed(2)+'%':'—'}</td><td>${r.pp?Math.round(r.pp):'—'}</td><td>${r.contrib?man1(r.contrib/12).replace('万円',''):'—'}</td>${c(r.bal)}${c(r.cash)}${c(r.nisa)}${c(r.tx)}${c(r.tot)}</tr>`}).join('')}</tbody>`;
+  $('tbl').querySelector('thead').insertAdjacentHTML('afterbegin','');
+
+  setView(view);
+}
+if(!Array.isArray(P.plan))P.plan=[];
+renderKids();renderPlans();
+run();
+}
+</script>
+</body>
+</html>

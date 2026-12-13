@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>住宅ローン編</title>
+<meta name="claude:search" content="変動金利の住宅ローンの返済シミュレーター。土地と建物のローンを別々に、借入日・最終期日・金利・返済額と金利上昇シナリオを入れると、5年ルールと125%ルールに沿って毎月の返済額が年ごとにどう変わるか、利息と元金の内訳、未払利息、最後に残る一括返済額を計算する。返済予定表と見比べる年ごとの表つき。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Noto+Sans+JP:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e4ede8);--sub:light-dark(#4d5d66,#9fb2b5);
+--sea:light-dark(#bfe3ee,#143847);--seaInk:light-dark(#1d5a70,#8fd0e4);
+--brown:light-dark(#a8551b,#e0965c);--mag:light-dark(#d6127e,#ff5aae);--int:light-dark(#e9a8c8,#7d2b58);
+--line:light-dark(#e2dfcc,#1f3a46);--panel:light-dark(#f1f0e2,#10252f);--field:light-dark(#ffffff,#0a171e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Overpass","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:800;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px)}
+h2{font-size:clamp(21px,2.4vw,26px);margin-bottom:8px}
+p{margin:0 0 10px}
+.small{font-size:13px;color:var(--sub)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "s" "b";max-width:1400px;margin:0 auto}
+.a{grid-area:a}.s{grid-area:s;background:var(--panel)}.b{grid-area:b}
+.pad{padding:clamp(18px,3vw,34px) max(4vw,16px)}
+.sec{border-top:2px solid var(--line)}
+@media(min-width:1040px){.wrap{grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"a s" "b s"}
+.s{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;border-left:1px solid var(--line)}}
+.verdict{font-size:clamp(19px,2.2vw,24px);font-weight:600;margin-top:12px;max-width:44em}
+.verdict b{color:var(--mag)}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;margin:18px 0;background:var(--line);border:2px solid var(--line)}
+@media(min-width:700px){.figs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.fig{background:var(--bg);padding:12px 14px}
+.fig .k{font-size:13px;color:var(--sub)}
+.fig .v{font-size:clamp(23px,2.5vw,30px);font-weight:800;line-height:1.15}
+.fig .n{font-size:13px;color:var(--sub)}
+.warn{color:var(--mag)}.good{color:var(--seaInk)}
+svg{display:block;width:100%}
+#pay{height:clamp(260px,40vh,420px);touch-action:pan-y}
+#rate{height:130px}
+#readout{font-size:14px;color:var(--sub);min-height:1.6em}
+#readout b{color:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin:8px 0}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+fieldset{border:0;border-top:2px solid var(--line);margin:0 0 6px;padding:14px 0 6px}
+legend{font-weight:800;font-size:17px;padding-right:8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:8px;align-items:center;margin:6px 0}
+.row label{font-size:14px;line-height:1.35}
+.row label i{display:block;font-style:normal;font-size:13px;color:var(--sub)}
+.inp{display:flex;align-items:center;gap:4px}.inp span{font-size:13px;color:var(--sub);white-space:nowrap}
+input,select,button{font:inherit;font-size:16px;color:var(--ink)}
+input[type=number],select{width:100%;min-height:40px;padding:6px 8px;border:1.5px solid var(--line);border-radius:6px;background:var(--field)}
+input[type=number]{text-align:right}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--mag);outline-offset:1px}
+button{min-height:44px;padding:8px 12px;border-radius:8px;border:1.5px solid var(--ink);background:transparent;cursor:pointer;font-weight:600}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.seg button{min-height:40px;padding:6px 10px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--brown);border-color:var(--brown);color:#fff}
+.bars{display:grid;gap:10px;margin-top:10px}
+.bar{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:10px;align-items:center}
+.bar .t{font-size:14px;line-height:1.3}.bar .t i{display:block;font-style:normal;font-size:13px;color:var(--sub)}
+.track{background:var(--sea);height:34px;border-radius:4px;overflow:hidden}
+.fill{height:100%;background:var(--brown);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;color:#fff;font-weight:800;font-size:15px;min-width:4.6em;white-space:nowrap}
+.fill.mag{background:var(--mag)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:13px;color:var(--sub);font-weight:600;position:sticky;top:0;background:var(--bg)}
+tr.rv td{background:light-dark(#f4efe1,#132a35)}
+td.neg{color:var(--mag);font-weight:700}
+ul{padding-left:1.2em;margin:6px 0}li{margin:4px 0;font-size:14px}
+@media(prefers-reduced-motion:no-preference){.fill{transition:width .25s}}
+.sub{font-size:13px;color:var(--seaInk);margin:2px 0 6px;font-weight:600}
+input[type=month],input[type=text]{width:100%;min-height:40px;padding:6px 8px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);font-size:16px}
+.row{grid-template-columns:minmax(0,1fr) 150px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section class="a pad">
+<h1>住宅ローン編</h1>
+<p class="verdict" id="verdict">計算しています…</p>
+<div class="figs" id="figs"></div>
+<div class="key"><span style="--c:var(--brown)">元金</span><span style="--c:var(--int)">利息</span><span style="--c:var(--mag)">払えていない利息(未払利息)</span></div>
+<div id="readout">グラフに触れると、その年の内訳が出ます</div>
+<svg id="pay" role="img" aria-label="年ごとの毎月の返済額と内訳"></svg>
+<svg id="rate" role="img" aria-label="年ごとの金利"></svg>
+<p class="small">棒は土地と建物を合わせた毎月の返済額(その年の平均)。▼はどちらかの返済額の見直し。下の線は金利(半年ごとに変わる)。入力例はサンプルです。</p>
+</section>
+
+<aside class="s pad" aria-label="ローンの条件">
+<h2>ローンの条件</h2>
+<p class="small">返済予定表を手元に置いて入れてください。使わない方は今の残高を空欄に。</p>
+<p class="small">入力はこのブラウザに保存されます(他の端末とは共有されません)。</p>
+<div id="loans"></div>
+<fieldset><legend>共通</legend><div id="common"></div></fieldset>
+<fieldset><legend>この先の金利</legend>
+<p class="small">土地・建物とも、今の金利からこの幅で上がる想定。</p>
+<div class="seg" id="scSeg"></div>
+<div id="scen"></div>
+</fieldset>
+<button id="reset" type="button">サンプルに戻す</button>
+<p class="small" style="margin-top:16px"><a href="overview.html">家計全体の航路図(試作版)へ</a></p>
+</aside>
+
+<section class="b">
+<div class="pad sec">
+<h2>どこまで上がると「最後に一括返済」が残るか</h2>
+<p id="thr"></p>
+</div>
+<div class="pad sec">
+<h2>金利シナリオで比べる</h2>
+<p class="small">今の条件のまま、金利の動きだけを変えた場合。</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px">
+<div><b>最大の毎月返済額(合計)</b><div class="bars" id="cmpPay"></div></div>
+<div><b>これから払う利息の合計(一括返済があれば込み)</b><div class="bars" id="cmpInt"></div></div>
+</div>
+</div>
+<div class="pad sec">
+<h2>年ごとの表(返済予定表と見比べ用)</h2>
+<p class="small">毎月の額は円、残高は万円。毎月の額はその年の12月時点(最終年は最終回)。残高は年末時点。色つきの行は返済額の見直しがある年。</p>
+<div class="scroll" style="max-height:70vh"><table id="tbl"></table></div>
+</div>
+<div class="pad sec">
+<h2>この計算の前提</h2>
+<ul>
+<li>残りの回数は、今月から最終期日の月までで数えます。返済額の見直し(5年ごと)は借入日から60か月ごとの月に行います。</li>
+<li>元利均等返済。金利は半年ごと(4月・10月の基準金利を、7月・1月の返済分から適用)に、選んだシナリオに沿って変わります。「上がって下がる」は、上限まで上がった後、指定の年数そのままで、その後少しずつ下がる想定です。</li>
+<li>125%ルール:見直し後の返済額は前回の1.25倍まで。返済額が利息に届かない月は「未払利息」として繰り越し、余裕が出た月から先に払います。最終回に残った元金と未払利息は一括で払う計算です。</li>
+<li>必要なのは今の残高・借入日・最終期日・今の金利です。当初の借入額は不要で、今の残高がわからないときだけ、借入額からここまで今の金利だった前提で推定します。「今の毎月の返済額」を空欄にすると、今の残高・残り回数・金利から自動計算します。ボーナス払いは月割りにして足してください。</li>
+<li>銀行ごとに細かい扱い(見直しの月、未払利息の計算)が違うので、数万円単位のずれは出ます。</li>
+</ul>
+</div>
+</section>
+</div>
+
+<script>
+{
+const KEY='okane-loan-v2';
+const SAMPLE={loans:[
+ {name:'土地',amt:0,bal:1360,start:'2023-04',end:'2058-03',rate:0.8,pay:0},
+ {name:'建物',amt:0,bal:2050,start:'2024-03',end:'2059-02',rate:0.8,pay:0}],
+ rule:'5y',rise:0.1,capUp:1.2,hold:0,fall:0,floor:0};
+const SC=[{n:'据え置き',rise:0,capUp:0,hold:0,fall:0,floor:0},{n:'ゆるやか上昇',rise:0.1,capUp:1.2,hold:0,fall:0,floor:0},{n:'急上昇',rise:0.25,capUp:2.7,hold:0,fall:0,floor:0},{n:'上がって下がる',rise:0.25,capUp:1.5,hold:3,fall:0.25,floor:0.25}];
+const SK=['rise','capUp','hold','fall','floor'];
+const HALF=new Set(['rise','fall']),hv=v=>+(v/2).toFixed(3);
+const desc=s=>{let d=s.rise>0?`半年ごと+${hv(s.rise)}%で+${s.capUp}%まで`:'今の金利のまま';if(s.fall>0)d+=`→${s.hold}年後から半年ごと${hv(s.fall)}%ずつ下げ、${s.floor>=0?'+':''}${s.floor}%まで`;return d};
+function dlt(c,y){const tUp=c.rise>0?c.capUp/c.rise:0,peak=c.rise>0?c.capUp:0;
+  if(y<=tUp)return c.rise*y;if(c.fall<=0||y<=tUp+c.hold)return peak;return Math.max(c.floor,peak-c.fall*(y-tUp-c.hold))}
+const LF=[['bal','今の残高','円',null,'返済予定表・ネットバンキングの額','yen'],
+ ['start','借入日','',null,'年と月','month'],['end','最終期日','',null,'最後の返済の年と月','month'],
+ ['rate','今の金利','%',0.01],['pay','今の毎月の返済額','円/月',null,'空欄なら自動計算','yen'],['amt','借入額(当初)','円',null,'空欄でOK。今の残高が空欄のときだけ使います','yen']];
+const CF=[['rule','返済額の見直し','',null,'変動金利の多くは5年ごと・上がっても前回の1.25倍まで',null,[['5y','5年ごと(125%)'],['yearly','毎年']]]];
+const SF=[['rise','半年ごとの上がり幅','%/半年',0.025,'見直し1回あたり'],['capUp','上がる幅の上限','%',0.1,'今の金利に対して何%上がって止まるか'],['hold','上限で止まる年数','年',1,'下がり始めるまで'],['fall','その後の下がり幅','%/半年',0.025,'見直し1回あたり。0なら下がらない'],['floor','どこまで下がるか','%',0.05,'今の金利に対して。マイナスなら今より下']];
+let P;try{P=JSON.parse(localStorage.getItem(KEY))}catch(e){P=null}
+if(!P||!Array.isArray(P.loans))P=structuredClone(SAMPLE);
+P=Object.assign({hold:0,fall:0,floor:0},P);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const m1=v=>(Math.round(v*10)/10).toLocaleString('ja-JP')+'万円';
+const y0=v=>Math.round(v*10000).toLocaleString('ja-JP')+'円';
+const m0=v=>Math.round(v).toLocaleString('ja-JP')+'万円';
+const fx=v=>(Math.round(v*100)/100).toFixed(2)+'%';
+const T0=new Date(),NOW=T0.getFullYear()*12+T0.getMonth();
+const mIdx=s=>{const m=/^(\d{4})-(\d{1,2})/.exec(String(s||''));return m?(+m[1])*12+(+m[2]-1):null};
+const ym=i=>`${Math.floor(i/12)}年${i%12+1}月`;
+
+/* ---------- 計算 ---------- */
+const ann=(B,i,n)=>n<=0?B:i===0?B/n:B*i/(1-(1+i)**-n);
+function info(L){
+  const s=mIdx(L.start),e=mIdx(L.end);
+  if(!(L.bal>0||L.amt>0)||s===null||e===null||e<=s)return null;
+  const N=e-s+1,n=e-NOW+1;if(n<=0)return null;
+  const el=N-n,i0=L.rate/1200;
+  const B=L.bal>0?L.bal:(i0===0?L.amt*(1-el/N):L.amt*((1+i0)**N-(1+i0)**el)/((1+i0)**N-1));
+  const fix=L.pay>0?L.pay:(L.bal>0?ann(B,i0,n):ann(L.amt,i0,N));
+  let nr=null;for(let k=0;k<n;k++){const sc=NOW+k-s;if(sc>0&&sc%60===0){nr=NOW+k;break}}
+  return {s,e,N,n,B,fix,nr};
+}
+function sim1(L,c,o){
+  const f=info(L);if(!f)return null;
+  let B=f.B,U=0,fix=f.fix,h=0,lastR=null;const B0=B,five=c.rule!=='yearly',yrs={},path=[];let balloon=null,paid=0,maxU=0;
+  for(let k=0;k<f.n;k++){
+    const mi=NOW+k;
+    if(k>0&&mi%6===0)h++; // 1月・7月返済分から新しい金利(4月・10月の見直し)
+    const r=Math.max(0,o.flat!=null?(h===0?L.rate:L.rate+o.flat):L.rate+dlt(c,h/2)),i=r/1200;
+    if(r!==lastR){path.push([mi,r]);lastR=r}
+    const since=mi-f.s,left=f.n-k;
+    const review=since>0&&since%(five?60:12)===0&&!(k===0&&L.pay>0);
+    let capped=false;
+    if(review){const want=ann(B,i,left)+U/left;if(five&&want>fix*1.25){fix*=1.25;capped=true}else fix=want}
+    const y=Math.floor(mi/12),Y=yrs[y]??(yrs[y]={r0:r,paid:0,prin:0,int:0,ua:0,mo:0,review:false,capped:false,fix:0,r:0,B:0,U:0,balloon:0});
+    if(review){Y.review=true;if(capped)Y.capped=true}
+    const it=B*i;let pay=fix;
+    if(pay<it){U+=it-pay;Y.ua+=it-pay;Y.int+=pay}
+    else{let rest=pay-it;const u=Math.min(U,rest);U-=u;rest-=u;Y.int+=it+u;if(rest>B){pay-=rest-B;rest=B}B-=rest;Y.prin+=rest}
+    Y.paid+=pay;Y.mo++;Y.fix=fix;Y.r=r;paid+=pay;
+    if(left===1&&(B>0.5||U>0.5)){balloon={y,amt:B+U};Y.balloon=B+U;paid+=B+U;B=0;U=0}
+    maxU=Math.max(maxU,U);Y.B=B;Y.U=U;
+    if(B<=0.001&&U<=0.001)break;
+  }
+  path.push([NOW+f.n,lastR]);
+  return {name:L.name,f,yrs,balloon,paid,interest:paid-B0,maxU,B0,path};
+}
+function calc(o={}){
+  const c={rule:P.rule};for(const k of SK)c[k]=o[k]??P[k];
+  const L=P.loans.map(l=>sim1(l,c,o)).filter(Boolean);
+  const ys=[...new Set(L.flatMap(l=>Object.keys(l.yrs).map(Number)))].sort((a,b)=>a-b);
+  const rows=ys.map(y=>{const per=L.map(l=>l.yrs[y]||null);const avg=k=>per.reduce((a,Y)=>a+(Y&&Y.mo?Y[k]/Y.mo:0),0);
+    return {y,per,prin:avg('prin'),int:avg('int'),ua:avg('ua'),
+      review:per.some(Y=>Y&&Y.review),capped:per.some(Y=>Y&&Y.capped),balloon:per.reduce((a,Y)=>a+(Y?Y.balloon:0),0)}});
+  const balloon=L.reduce((a,l)=>a+(l.balloon?l.balloon.amt:0),0);
+  return {L,rows,balloon,paid:L.reduce((a,l)=>a+l.paid,0),interest:L.reduce((a,l)=>a+l.interest,0),maxU:L.reduce((a,l)=>a+l.maxU,0),
+    now:L.reduce((a,l)=>a+l.f.fix,0),maxPay:rows.length?Math.max(...rows.map(r=>r.prin+r.int)):0};
+}
+
+/* ---------- 入力 ---------- */
+function field([k,l,u,st,h,type,opts],pre,val){
+  const id=`${pre}${k}`;let c;
+  if(opts)c=`<select id="${id}" data-k="${k}">${opts.map(([v,t])=>`<option value="${v}"${v===val?' selected':''}>${t}</option>`).join('')}</select>`;
+  else if(type==='yen')c=`<input type="text" id="${id}" data-k="${k}" data-yen="1" inputmode="numeric" autocomplete="off" placeholder="空欄でOK" value="${val>0?Math.round(val*10000).toLocaleString('ja-JP'):''}">`;
+  else if(type==='month')c=`<input type="month" id="${id}" data-k="${k}" placeholder="2023-04" value="${esc(val)}">`;
+  else c=`<input type="number" id="${id}" data-k="${k}" step="${st}" inputmode="decimal" value="${esc(val)}">`;
+  return `<div class="row"><label for="${id}">${l}${h?`<i>${h}</i>`:''}</label><div class="inp">${c}${u?`<span>${u}</span>`:''}</div></div>`;
+}
+function renderForm(){
+  $('loans').innerHTML=P.loans.map((L,j)=>`<fieldset data-l="${j}"><legend>${esc(L.name)}のローン</legend><p class="sub" id="info-${j}"></p>${LF.map(d=>field(d,`l${j}-`,L[d[0]])).join('')}</fieldset>`).join('');
+  $('common').innerHTML=CF.map(d=>field(d,'c-',P[d[0]])).join('');
+  $('scen').innerHTML=SF.map(d=>field(d,'s-',HALF.has(d[0])?hv(P[d[0]]):P[d[0]])).join('');
+  $('scSeg').innerHTML=SC.map((s,i)=>`<button type="button" data-s="${i}">${s.n}</button>`).join('');
+}
+let tm;const changed=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}clearTimeout(tm);tm=setTimeout(run,80)};
+document.addEventListener('input',e=>{
+  const el=e.target,k=el.dataset.k;if(!k)return;
+  const fs=el.closest('[data-l]'),obj=fs?P.loans[+fs.dataset.l]:P;
+  if(el.type==='month'||el.tagName==='SELECT'){obj[k]=el.value;changed();return}
+  if(el.dataset.yen){const d=el.value.replace(/[^0-9]/g,'');obj[k]=d?(+d)/10000:0;changed();return}
+  const v=parseFloat(el.value);if(!isNaN(v)){obj[k]=!fs&&HALF.has(k)?v*2:v;changed()}
+});
+document.addEventListener('focusout',e=>{const el=e.target;if(!el.dataset||!el.dataset.yen)return;const d=el.value.replace(/[^0-9]/g,'');el.value=d?(+d).toLocaleString('ja-JP'):''});
+document.addEventListener('click',e=>{const b=e.target.closest('#scSeg button');if(!b)return;const s=SC[+b.dataset.s];for(const k of SK){P[k]=s[k];$('s-'+k).value=HALF.has(k)?hv(s[k]):s[k]}changed()});
+$('reset').onclick=()=>{P=structuredClone(SAMPLE);renderForm();changed()};
+
+/* ---------- グラフ ---------- */
+let RES=null;
+function ticks(hi){const raw=hi/4,mag=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(x=>x*mag).find(x=>x>=raw);const o=[];for(let v=0;v<=hi+1e-9;v+=st)o.push(+v.toFixed(6));return o}
+function draw(){
+  if(!RES||!RES.rows.length)return;
+  const sv=$('pay'),W=sv.clientWidth,H=sv.clientHeight;if(!W)return;
+  const rows=RES.rows,n=rows.length,L=W<500?46:56,Rm=12,T=22,Bm=24,bw=(W-L-Rm)/n;
+  const hi=Math.max(...rows.map(r=>r.prin+r.int+r.ua))*1.15;
+  const y=v=>T+(1-v/hi)*(H-T-Bm),X=i=>L+i*bw;
+  let s='';
+  for(const v of ticks(hi))s+=`<line x1="${L}" x2="${W-Rm}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--sub)">${v}万</text>`;
+  const step=n>25?5:n>12?2:1;
+  rows.forEach((r,i)=>{
+    const x0=X(i)+bw*0.12,w=Math.max(1,bw*0.76);let acc=0;
+    for(const [v,c] of [[r.prin,'--brown'],[r.int,'--int'],[r.ua,'--mag']]){if(v<=0.001)continue;s+=`<rect x="${x0.toFixed(1)}" y="${y(acc+v).toFixed(1)}" width="${w.toFixed(1)}" height="${(y(acc)-y(acc+v)).toFixed(1)}" fill="var(${c})"/>`;acc+=v}
+    if(r.review)s+=`<text x="${(x0+w/2).toFixed(1)}" y="${(y(acc)-4).toFixed(1)}" text-anchor="middle" font-size="11" fill="var(--ink)">▼</text>`;
+    if((r.y-rows[0].y)%step===0)s+=`<text x="${(x0+w/2).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--sub)">${r.y}</text>`;
+  });
+  if(RES.balloon>0){const by=rows.find(r=>r.balloon>0);s+=`<text x="${W-Rm}" y="${T+4}" text-anchor="end" font-size="13" font-weight="800" fill="var(--mag)">${by?by.y+'年に':''}一括 ${esc(m0(RES.balloon))}</text>`}
+  s+=`<rect id="hit" x="${L}" y="0" width="${W-L-Rm}" height="${H}" fill="transparent"/>`;
+  sv.innerHTML=s;
+  const hit=sv.querySelector('#hit');
+  const mv=e=>{const bx=sv.getBoundingClientRect(),i=Math.max(0,Math.min(n-1,Math.floor((e.clientX-bx.left-L)/bw))),r=rows[i];
+    const per=RES.L.map((l,j)=>{const Y=r.per[j];return Y?`${esc(l.name)} ${esc(y0(Y.fix))}(${fx(Y.r)}${Y.review?'・見直し':''})`:''}).filter(Boolean).join('/');
+    $('readout').innerHTML=`<b>${r.y}年</b> 毎月 <b>${esc(y0(r.prin+r.int))}</b>(元金 ${esc(y0(r.prin))}・利息 ${esc(y0(r.int))}${r.ua>0?`・<span class="warn">払えていない利息 ${esc(y0(r.ua))}</span>`:''})— ${per}${r.balloon?`・<span class="warn">一括 ${esc(m0(r.balloon))}</span>`:''}`};
+  hit.addEventListener('pointermove',mv);hit.addEventListener('pointerdown',mv);
+  // 金利
+  const rv=$('rate'),H2=rv.clientHeight,rh=Math.max(...RES.L.flatMap(l=>l.path.map(p=>p[1])))*1.25||1,y2=v=>12+(1-v/rh)*(H2-30);
+  const xm=mi=>X(Math.floor(mi/12)-rows[0].y)+bw*((mi%12)/12);
+  let t='';for(const v of ticks(rh))t+=`<line x1="${L}" x2="${W-Rm}" y1="${y2(v)}" y2="${y2(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y2(v)+4}" text-anchor="end" font-size="12" fill="var(--sub)">${v}%</text>`;
+  const cols=['--seaInk','--brown'];
+  RES.L.forEach((l,j)=>{const pts=[];l.path.forEach((p,q)=>{if(q>0)pts.push(`${xm(p[0]).toFixed(1)},${y2(l.path[q-1][1]).toFixed(1)}`);if(q<l.path.length-1)pts.push(`${xm(p[0]).toFixed(1)},${y2(p[1]).toFixed(1)}`)});
+    if(pts.length)t+=`<polyline points="${pts.join(' ')}" fill="none" stroke="var(${cols[j%2]})" stroke-width="2.5" stroke-dasharray="${j?'6 4':''}" stroke-linejoin="round"/>`;
+    t+=`<text x="${L+6+j*90}" y="${H2-6}" font-size="12" fill="var(${cols[j%2]})" font-weight="600">${esc(l.name)}の金利</text>`});
+  rv.innerHTML=t;
+}
+const ro1=new ResizeObserver(draw);ro1.observe($('pay'));
+
+/* ---------- 結果 ---------- */
+function run(){
+  P.loans.forEach((L,j)=>{const f=info(L),el=$('info-'+j);if(!el)return;
+    el.textContent=!(L.bal>0||L.amt>0)?'使わない(残高が空欄)':!f?'借入日・最終期日を確認してください':`残り${Math.floor(f.n/12)}年${f.n%12}か月(${f.n}回)・今の残高${L.bal>0?'':'(推定)'} ${m0(f.B)}・毎月 ${y0(f.fix)}${f.nr!==null&&P.rule!=='yearly'?`・次の見直し ${ym(f.nr)}`:''}`});
+  const R=calc();RES=R;
+  if(!R.L.length){$('verdict').textContent='借入額・借入日・最終期日を入れてください。';$('figs').innerHTML='';return}
+  document.querySelectorAll('#scSeg button').forEach((b,i)=>{const s=SC[i];b.setAttribute('aria-pressed',String(SK.every(k=>s[k]===P[k])))});
+  const rows=R.rows,top=R.maxPay,mx=rows.find(r=>r.prin+r.int>=top-0.05);
+  const parts=R.L.map(l=>`${l.name} ${y0(l.f.fix)}`).join('+');
+  let v=`毎月の返済は今の<b>${y0(R.now)}</b>(${esc(parts)})から、最大<b>${y0(top)}</b>(${mx.y}年ごろ)になります。`;
+  v+=R.balloon>0?`返済額の上限(1.25倍)で利息を払いきれず、<b>最後に約${m0(R.balloon)}の一括返済</b>が残ります。`:'最後に一括返済は残りません。';
+  $('verdict').innerHTML=v;
+  const lastY=Math.max(...R.L.map(l=>Math.floor(l.f.e/12)));
+  const figs=[['今の毎月の返済(合計)',y0(R.now),'',esc(parts)],
+    ['最大の毎月返済',y0(top),top>R.now*1.3?'warn':'',`${mx.y}年ごろ(今の${Math.round(top/R.now*100)}%)`],
+    ['これから払う利息',m0(R.interest),'',`残高 ${m0(R.L.reduce((a,l)=>a+l.B0,0))}・完済 ${lastY}年`],
+    ['最後の一括返済',R.balloon>0?m0(R.balloon):'なし',R.balloon>0?'warn':'good',R.maxU>0.5?`未払利息は最大 ${m0(R.maxU)}`:'未払利息は出ない']];
+  $('figs').innerHTML=figs.map(([k,val,c,nn])=>`<div class="fig"><div class="k">${k}</div><div class="v ${c}">${esc(val)}</div><div class="n">${nn}</div></div>`).join('');
+  // 境目
+  if(P.rule==='yearly')$('thr').textContent='毎年見直す設定なので、一括返済は残りません。その代わり、金利が上がると翌年から毎月の額にそのまま響きます。';
+  else{const has=d=>calc({flat:d}).balloon>0.5;let lo=0,hi=15;
+    if(has(lo))$('thr').textContent='今の金利のままでも一括返済が残る計算です。今の残高・毎月の返済額・最終期日を確認してください。';
+    else if(!has(hi))$('thr').textContent='金利が15%上がっても、一括返済は残りません。';
+    else{for(let k=0;k<20;k++){const m=(lo+hi)/2;if(has(m))hi=m;else lo=m}
+      const f=calc({flat:hi+0.05});
+      $('thr').innerHTML=`金利が次の見直しから今より<b class="warn">+${fx(hi)}</b>(${R.L.map(l=>`${esc(l.name)} ${fx(+P.loans.find(x=>x.name===l.name).rate+hi)}`).join('・')})以上になってそのまま続くと、125%ルールで返済額が追いつかず、最後に一括返済が残り始めます(+${fx(hi+0.05)}なら約${esc(m0(f.balloon))})。今の想定は最大+${fx(P.capUp)}です。`}}
+  // 比較
+  const cs=[...SC.map(s=>({n:s.n,d:desc(s),r:calc(s)})),{n:'あなたの設定',d:desc(P),r:R}];
+  const mp=Math.max(...cs.map(c=>c.r.maxPay)),mi=Math.max(...cs.map(c=>c.r.interest));
+  const bar=(c,val,mxv,txt,bad)=>`<div class="bar"><div class="t">${esc(c.n)}<i>${esc(c.d)}</i></div><div class="track"><div class="fill${bad?' mag':''}" style="width:${Math.max(6,val/mxv*100)}%">${esc(txt)}</div></div></div>`;
+  $('cmpPay').innerHTML=cs.map(c=>bar(c,c.r.maxPay,mp,y0(c.r.maxPay),false)).join('');
+  $('cmpInt').innerHTML=cs.map(c=>bar(c,c.r.interest,mi,m0(c.r.interest)+(c.r.balloon>0?` うち一括${m0(c.r.balloon)}`:''),c.r.balloon>0)).join('');
+  // 表
+  const nm=R.L.map(l=>l.name);
+  const h=['年',...nm.map(x=>`${x} 金利`),...nm.map(x=>`${x} 毎月(円)`),'毎月 合計(円)','うち利息(円)','払えていない利息(円)',...nm.map(x=>`${x} 年末残高(万円)`)];
+  const c1=v=>Math.round(v*10000).toLocaleString('ja-JP');
+  $('tbl').innerHTML=`<thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="${r.review?'rv':''}"><td>${r.y}${r.review?(r.capped?' 見直し(上限)':' 見直し'):''}</td>${r.per.map(Y=>`<td>${Y?(Math.abs(Y.r0-Y.r)>1e-9?fx(Y.r0)+'→'+fx(Y.r):fx(Y.r)):'—'}</td>`).join('')}${r.per.map(Y=>`<td>${Y?c1(Y.fix):'—'}</td>`).join('')}<td>${c1(r.prin+r.int)}</td><td>${c1(r.int)}</td><td class="${r.ua>0?'neg':''}">${r.ua>0?c1(r.ua):'—'}</td>${r.per.map(Y=>`<td class="${Y&&Y.balloon?'neg':''}">${Y?Math.round(Y.B+Y.U).toLocaleString('ja-JP')+(Y.balloon?`(一括${Math.round(Y.balloon).toLocaleString('ja-JP')}万)`:''):'—'}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  draw();
+}
+renderForm();run();
+}
+</script>
+</body>
+</html>
