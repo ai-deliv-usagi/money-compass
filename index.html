@@ -159,7 +159,7 @@ input[type=month],input[type=text]{width:100%;min-height:40px;padding:6px 8px;bo
 </div>
 <div class="pad sec">
 <h2>年ごとの表(返済予定表と見比べ用)</h2>
-<p class="small">毎月の額は円、残高は万円。毎月の額はその年の12月時点(最終年は最終回)。残高は年末時点。色つきの行は返済額の見直しがある年。</p>
+<p class="small">毎月の額は円、残高は万円。ローンごとの毎月の額はその年の12月時点(最終年は最終回)、合計と利息はその年の平均(途中で繰上返済や見直しがあると12月の額とずれます)。残高は年末時点。色つきの行は返済額の見直しがある年。</p>
 <div class="scroll" style="max-height:70vh"><table id="tbl"></table></div>
 </div>
 <div class="pad sec">
@@ -507,7 +507,7 @@ function run(){
   $('cmpInt').innerHTML=cs.map(c=>bar(c,c.r.interest,mi,m0(c.r.interest)+(c.r.balloon>0?` うち一括${m0(c.r.balloon)}`:''),c.r.balloon>0)).join('');
   // 表
   const nm=R.L.map(l=>l.name);
-  const h=['年',...nm.map(x=>`${x} 金利`),...nm.map(x=>`${x} 毎月(円)`),'毎月 合計(円)','うち利息(円)','利息の割合','払えていない利息(円)','繰上返済(万円)','1年で減った残高(万円)',...nm.map(x=>`${x} 年末残高(万円)`)];
+  const h=['年',...nm.map(x=>`${x} 金利`),...nm.map(x=>`${x} 毎月(円)`),'毎月 合計(年平均・円)','うち利息(年平均・円)','利息の割合','払えていない利息(円)','繰上返済(万円)','1年で減った残高(万円)',...nm.map(x=>`${x} 年末残高(万円)`)];
   const c1=v=>Math.round(v*10000).toLocaleString('ja-JP');
   $('tbl').innerHTML=`<thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="${r.review?'rv':''}"><td>${r.y}${r.review?(r.capped?' 見直し(上限)':' 見直し'):''}</td>${r.per.map(Y=>`<td>${Y?(Math.abs(Y.r0-Y.r)>1e-9?fx(Y.r0)+'→'+fx(Y.r):fx(Y.r)):'—'}</td>`).join('')}${r.per.map(Y=>`<td>${Y?c1(Y.fix):'—'}</td>`).join('')}<td>${c1(r.prin+r.int)}</td><td>${c1(r.int)}</td><td class="${r.share>=0.5?'neg':''}">${Math.round(r.share*100)}%</td><td class="${r.ua>0?'neg':''}">${r.ua>0?c1(r.ua):'—'}</td><td class="${r.pp?'good':''}">${r.pp?Math.round(r.pp).toLocaleString('ja-JP'):'—'}</td><td>${Math.round(r.dec).toLocaleString('ja-JP')}</td>${r.per.map(Y=>`<td class="${Y&&Y.balloon?'neg':''}">${Y?Math.round(Y.B+Y.U).toLocaleString('ja-JP')+(Y.balloon?`(一括${Math.round(Y.balloon).toLocaleString('ja-JP')}万)`:''):'—'}</td>`).join('')}</tr>`).join('')}</tbody>`;
   runInv(R);
