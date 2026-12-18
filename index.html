@@ -46,6 +46,10 @@ button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .lead2{margin-top:12px}
 .recs{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}.recs li{border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;font-size:15px;margin:0}
 .recs .when{font-weight:800}.recs .amt{font-weight:800;font-size:18px}.recs .sub2{display:block;font-size:13px;color:var(--sub)}
+.capSeg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 10px}.capSeg span{font-size:14px;font-weight:700;margin-right:2px}.capSeg button{min-height:36px;padding:4px 12px;font-size:15px}.capSeg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.capSeg .lnk{border:none;text-decoration:underline;background:none;padding:4px 6px}
+table.cmp td,table.cmp th{white-space:normal;vertical-align:top}table.cmp td:first-child,table.cmp th:first-child{text-align:left;font-weight:700}table.cmp td{white-space:nowrap}table.cmp td:first-child{white-space:normal;min-width:5.5em}@media(max-width:520px){table.cmp{font-size:13px}table.cmp td,table.cmp th{padding:6px 4px}}table.cmp small{display:block;font-size:12px;color:var(--sub);font-weight:400}
+table.cmp tr[data-cap]{cursor:pointer}table.cmp tr.cur td{background:light-dark(#e6f2f4,#12303b)}table.cmp td.best{font-weight:800;color:var(--seaInk)}table.cmp td.neg{color:var(--mag)}
+.note{font-size:13px;color:var(--sub)}
 .tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;margin-left:4px}.tag.ok{background:light-dark(#d9eef3,#163c4a);color:var(--seaInk)}.tag.warn{background:light-dark(#f6e3d2,#43280f);color:var(--brown)}.tag.bad{background:light-dark(#fbd9ea,#4a1631);color:var(--mag)}
 .data{margin-top:22px;border-top:2px solid var(--line);padding-top:6px}.data>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .dsec{margin-top:10px}.foot{margin-top:24px}
@@ -603,8 +607,8 @@ function drawInv(){
 <div class="r"><span>積立${INV.vary?'(その年の平均)':''}</span><b>月${y0(r.mon)}</b></div>`+(r.wd>0.5?`<div class="r w"><span>繰上返済で取り崩し</span><b>−${m0(r.wd)}</b></div>`:'')});
 }
 let REC=null;
-function recommend(R){
-  const capP=+P.capPct||35,capAmt=R.now*(1+capP/100),recs=[],ok=c=>k=>c.fxT[k]<=capAmt+1e-4;
+function planCap(R,capP){
+  const capAmt=R.now*(1+capP/100),recs=[];
   PPX=[];let cur=R,guard=0;
   while(guard++<24){
     const k=cur.fxT.findIndex((v,i)=>i>0&&v>capAmt+1e-4);if(k<0)break;
@@ -612,28 +616,64 @@ function recommend(R){
     const lj=cur.L[jj].j,mi=NOW+k-1,at=ymStr(mi);
     const test=A=>{PPX=[...recs.map(r=>r.x),{at,loan:lj,amt:A,type:'pay',every:0,inv:true}];const c=calc();return c.fxT[k]<=capAmt+1e-4};
     let lo=0,hi=cur.L[jj].f.B;if(!test(hi))break;
-    for(let i=0;i<22;i++){const m=(lo+hi)/2;if(test(m))hi=m;else lo=m}
+    for(let i=0;i<16;i++){const m=(lo+hi)/2;if(test(m))hi=m;else lo=m}
     const A=Math.ceil(hi);const before=cur.fxT[k];
     recs.push({mi,k,lj,name:cur.L[jj].name,amt:A,before,x:{at,loan:lj,amt:A,type:'pay',every:0,times:null,inv:true}});
     PPX=recs.map(r=>r.x);cur=calc();recs[recs.length-1].after=cur.fxT[k];
   }
   PPX=[];
+  return {recs,R2:cur,capAmt,capP};
+}
+const hasInv=()=>P.inv0>0||P.mon>0||P.ip.some(x=>x.amt>0);
+function recommend(R){
+  const o0=planCap(R,+P.capPct||35),{recs}=o0;
   // 投資の利益で払えるか
-  const has=P.inv0>0||P.mon>0||P.ip.some(x=>x.amt>0),wd=[...(R.ppI||[])];
+  const has=hasInv(),wd=[...(R.ppI||[])];
   for(const r of recs){if(!has){r.fund=['','預金から'];continue}
     const o=invPath(r.mi-NOW,[],wd),gain=Math.max(0,o.v-o.c),av=gain*(+P.gainShare||0)/100;
     r.gain=gain;r.val=o.v;r.fund=r.amt<=av+0.5?['ok',`利益の範囲(利益${m0(gain)}の${P.gainShare}%まで)`]:r.amt<=o.v?['warn',`利益の${P.gainShare}%を超える(元本も使う)`]:['bad','投資が足りない'];
     wd[r.mi-NOW]=(wd[r.mi-NOW]||0)+r.amt}
-  return {recs,R2:cur,capAmt,capP};
+  o0.cmp=compare(R,o0);
+  return o0;
+}
+// 考え方を比べる: 上限ごとの提案・追加なし・投資を育ててまとめて返済
+function compare(R,main){
+  if(!hasInv())return null;
+  const B=calc({noPP:true}),endB=Math.max(...B.L.map(l=>l.endMi));
+  const Y=P.birth>1900?+P.birth+(+P.retAge||60)-1:Math.floor(endB/12),K=Math.max(1,Y*12+11-NOW+1);
+  const balAt=(X,y)=>{const r=X.rows.find(r=>r.y===y);if(r)return r.per.reduce((a,q)=>a+(q?q.B+q.U:0),0);return y<X.rows[0].y?X.L.reduce((a,l)=>a+l.B0,0):0};
+  const ev=X=>{const ex=Array.from({length:K},(_,k)=>(B.mp[k]||0)-(X.mp[k]||0)),o=invPath(K,ex,X.ppI||[]),inv=o.y[Y]??0,bal=balAt(X,Y);return {inv,bal,net:inv-bal,short:o.short}};
+  const row=(kind,lab,X,pp,n,extra)=>({kind,lab,max:X.maxPay,int:X.interest,pp,n,...ev(X),...extra});
+  const out=[row('none','追加の繰上返済なし',R,0,0,{})];
+  const caps=[...new Set([30,35,40,50,+P.capPct||35])].sort((a,b)=>a-b);
+  for(const c of caps){const o=c===main.capP?main:planCap(R,c);if(!o.recs.length){out.push({...out[0],kind:'cap',lab:`上限 +${c}%`,cap:c,none:true});continue}
+    out.push(row('cap',`上限 +${c}%`,o.R2,o.recs.reduce((a,r)=>a+r.amt,0),o.recs.length,{cap:c,first:o.recs[0].mi}))}
+  // まとめて返済: 投資が残りのローンを上回った年の12月に全額返す
+  const ex0=Array.from({length:Math.max(1,endB-NOW+1)},(_,k)=>(B.mp[k]||0)-(R.mp[k]||0)),d=invPath(ex0.length,ex0,R.ppI||[]);
+  const hit=R.rows.find(r=>{const bal=r.per.reduce((a,q)=>a+(q?q.B+q.U:0),0);return bal>0.5&&(d.y[r.y]??0)>=bal&&r.y*12+11>=NOW});
+  if(hit){const at=ymStr(hit.y*12+11);PPX=P.loans.map((l,j)=>({at,loan:j,amt:1e7,type:'short',every:0,inv:true}));const X=calc();PPX=[];
+    out.push(row('lump','まとめて返済',X,X.ppTot-R.ppTot,1,{first:hit.y*12+11}))}
+  const best=Math.max(...out.map(r=>r.net));
+  return {rows:out,Y,best};
 }
 function renderRec(R){
-  const {recs,R2,capAmt,capP}=REC,pc=v=>Math.round((v/R.now-1)*100);
-  if(!recs.length){$('recBox').innerHTML=`<h3>おすすめの繰上返済</h3><p>今の設定では、毎月の返済は最大${y0(R.maxPay)}(今の+${pc(R.maxPay)}%)で、上限の+${capP}%(${y0(capAmt)})以内に収まります。繰上返済しなくても大丈夫です。</p>`;return}
-  const sum=recs.reduce((a,r)=>a+r.amt,0),dI=R.interest-R2.interest;
-  $('recBox').innerHTML=`<h3>おすすめの繰上返済</h3><p>毎月の返済を今の+${capP}%(${y0(capAmt)})以内に抑えるには、返済額が上がる見直しの前の月に、次の額を「返済額軽減」で繰上返済します。</p>
+  const {recs,R2,capAmt,capP,cmp}=REC,pc=v=>Math.round((v/R.now-1)*100);
+  const opts=[...new Set([30,35,40,50,capP])].sort((a,b)=>a-b);
+  const chips=`<div class="capSeg" role="group" aria-label="毎月の返済の上限"><span>上限</span>${opts.map(c=>`<button type="button" data-cap="${c}" aria-pressed="${c===capP}">+${c}%</button>`).join('')}<button type="button" data-open="polSec" class="lnk">ほかの値</button></div>`;
+  let h=`<h3>おすすめの繰上返済</h3>${chips}`;
+  if(!recs.length)h+=`<p>今の設定では、毎月の返済は最大${y0(R.maxPay)}(今の+${pc(R.maxPay)}%)で、上限の+${capP}%(${y0(capAmt)})以内に収まります。繰上返済しなくても大丈夫です。</p>`;
+  else{const sum=recs.reduce((a,r)=>a+r.amt,0),dI=R.interest-R2.interest;
+  h+=`<p>毎月の返済を今の+${capP}%(${y0(capAmt)})以内に抑えるには、返済額が上がる見直しの前の月に、次の額を「返済額軽減」で繰上返済します。</p>
 <ol class="recs">${recs.map(r=>`<li><span class="when">${ym(r.mi)}</span>(${ageOf(Math.floor(r.mi/12))!=null?ageOf(Math.floor(r.mi/12))+'歳・':''}${esc(r.name)}) <span class="amt">${m0(r.amt)}</span><span class="tag ${r.fund[0]}">${esc(r.fund[1])}</span><span class="sub2">しない場合、翌月の見直しで毎月 ${y0(r.before)}(+${pc(r.before)}%) → ${y0(r.after)}(+${pc(r.after)}%)</span></li>`).join('')}</ol>
-<p>合計${m0(sum)}・利息は${m0(dI)}減ります。</p><button type="button" id="applyRec">この提案を「繰上返済を試す」に入れる</button>`;
-  $('applyRec').onclick=()=>{for(const r of recs)P.pp.push({...r.x});renderPP();changed()};
+<p>合計${m0(sum)}・利息は${m0(dI)}減ります。</p><button type="button" id="applyRec">この提案を「繰上返済を試す」に入れる</button>`}
+  if(cmp){const at=P.birth>1900?`${+P.retAge||60}歳の手前(${cmp.Y}年末)`:`${cmp.Y}年末`,base=cmp.rows[0].net;
+    h+=`<h3>考え方を比べる</h3><p class="note">手元に残るお金 = 投資(${P.acct==='tax'?'税引後':'NISA'}) − ローン残高。${at}の想定どおりの場合です。行を押すとその上限で提案します。</p>
+<div class="scroll"><table class="cmp"><thead><tr><th>考え方</th><th>繰上返済</th><th>毎月の最大</th><th>手元に残るお金</th></tr></thead><tbody>${cmp.rows.map(r=>{const d=r.net-base;
+      return `<tr class="${r.kind==='cap'&&r.cap===capP?'cur':''}"${r.kind==='cap'?` data-cap="${r.cap}" tabindex="0"`:''}><td>${esc(r.lab)}${r.short>0.5?'<span class="tag bad">投資が足りない</span>':''}</td><td>${r.none?'不要':r.n?`${m0(r.pp)}<small>${r.kind==='lump'?ya(Math.floor(r.first/12)):`${r.n}回・${Math.floor(r.first/12)}年〜`}</small>`:'—'}</td><td class="${r.max>capAmt+1e-4?'neg':''}">${(r.max).toFixed(1)}万円<small>今の+${pc(r.max)}%</small></td><td${Math.abs(r.net-cmp.best)<0.5?' class="best"':''}>${m0(r.net)}<small>${r.kind==='none'?`投資${Math.round(r.inv).toLocaleString('ja-JP')}万<br>残高${Math.round(r.bal).toLocaleString('ja-JP')}万`:`差 ${d>=0?'+':'−'}${Math.round(Math.abs(d)).toLocaleString('ja-JP')}万<br>残高${Math.round(r.bal).toLocaleString('ja-JP')}万`}</small></td></tr>`}).join('')}</tbody></table></div>
+<p class="note">「まとめて返済」は、途中は繰上返済せずに投資を育て、投資がローンの残りを上回った年の12月に投資から一括で返す場合です。途中の毎月の返済は上限を超えることがあります(赤字)。</p>`}
+  $('recBox').innerHTML=h;
+  if($('applyRec'))$('applyRec').onclick=()=>{for(const r of recs)P.pp.push({...r.x});renderPP();changed()};
+  $('recBox').querySelectorAll('[data-cap]').forEach(b=>{const go=()=>{P.capPct=+b.dataset.cap;const q=$('q-capPct');if(q)q.value=P.capPct;changed()};b.onclick=go;if(b.tagName==='TR')b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
 }
 let RET=null;
 function runRet(R,extra,wd){
