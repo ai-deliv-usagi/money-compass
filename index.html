@@ -651,8 +651,9 @@ function compare(R,main){
   // まとめて返済: 投資が残りのローンを上回った年の12月に全額返す
   const ex0=Array.from({length:Math.max(1,endB-NOW+1)},(_,k)=>(B.mp[k]||0)-(R.mp[k]||0)),d=invPath(ex0.length,ex0,R.ppI||[]);
   const hit=R.rows.find(r=>{const bal=r.per.reduce((a,q)=>a+(q?q.B+q.U:0),0);return bal>0.5&&(d.y[r.y]??0)>=bal&&r.y*12+11>=NOW});
-  if(hit){const at=ymStr(hit.y*12+11);PPX=P.loans.map((l,j)=>({at,loan:j,amt:1e7,type:'short',every:0,inv:true}));const X=calc();PPX=[];
-    out.push(row('lump','まとめて返済',X,X.ppTot-R.ppTot,1,{first:hit.y*12+11}))}
+  const dEnd=P.dedEnd>0?(+P.dedEnd+1)*12:0;
+  if(hit){const lmi=Math.max(hit.y*12+11,dEnd),at=ymStr(lmi);PPX=P.loans.map((l,j)=>({at,loan:j,amt:1e7,type:'short',every:0,inv:true}));const X=calc();PPX=[];
+    out.push(row('lump','まとめて返済',X,X.ppTot-R.ppTot,1,{first:lmi,wait:lmi>hit.y*12+11}))}
   const best=Math.max(...out.map(r=>r.net));
   return {rows:out,Y,best};
 }
@@ -669,8 +670,8 @@ function renderRec(R){
   if(cmp){const at=P.birth>1900?`${+P.retAge||60}歳の手前(${cmp.Y}年末)`:`${cmp.Y}年末`,base=cmp.rows[0].net;
     h+=`<h3>考え方を比べる</h3><p class="note">手元に残るお金 = 投資(${P.acct==='tax'?'税引後':'NISA'}) − ローン残高。${at}の想定どおりの場合です。行を押すとその上限で提案します。</p>
 <div class="scroll"><table class="cmp"><thead><tr><th>考え方</th><th>繰上返済</th><th>毎月の最大</th><th>手元に残るお金</th></tr></thead><tbody>${cmp.rows.map(r=>{const d=r.net-base;
-      return `<tr class="${r.kind==='cap'&&r.cap===capP?'cur':''}"${r.kind==='cap'?` data-cap="${r.cap}" tabindex="0"`:''}><td>${esc(r.lab)}${r.short>0.5?'<span class="tag bad">投資が足りない</span>':''}</td><td>${r.none?'不要':r.n?`${m0(r.pp)}<small>${r.kind==='lump'?ya(Math.floor(r.first/12)):`${r.n}回・${Math.floor(r.first/12)}年〜`}</small>`:'—'}</td><td class="${r.max>capAmt+1e-4?'neg':''}">${(r.max).toFixed(1)}万円<small>今の+${pc(r.max)}%</small></td><td${Math.abs(r.net-cmp.best)<0.5?' class="best"':''}>${m0(r.net)}<small>${r.kind==='none'?`投資${Math.round(r.inv).toLocaleString('ja-JP')}万<br>残高${Math.round(r.bal).toLocaleString('ja-JP')}万`:`差 ${d>=0?'+':'−'}${Math.round(Math.abs(d)).toLocaleString('ja-JP')}万<br>残高${Math.round(r.bal).toLocaleString('ja-JP')}万`}</small></td></tr>`}).join('')}</tbody></table></div>
-<p class="note">「まとめて返済」は、途中は繰上返済せずに投資を育て、投資がローンの残りを上回った年の12月に投資から一括で返す場合です。途中の毎月の返済は上限を超えることがあります(赤字)。</p>`}
+      return `<tr class="${r.kind==='cap'&&r.cap===capP?'cur':''}"${r.kind==='cap'?` data-cap="${r.cap}" tabindex="0"`:''}><td>${esc(r.lab)}${r.short>0.5?'<span class="tag bad">投資が足りない</span>':''}</td><td>${r.none?'不要':r.n?`${m0(r.pp)}<small>${r.kind==='lump'?ym(r.first)+(ageOf(Math.floor(r.first/12))!=null?`(${ageOf(Math.floor(r.first/12))}歳)`:'')+(r.wait?'・控除の終了待ち':''):`${r.n}回・${Math.floor(r.first/12)}年〜`}</small>`:'—'}</td><td class="${r.max>capAmt+1e-4?'neg':''}">${(r.max).toFixed(1)}万円<small>今の+${pc(r.max)}%</small></td><td${Math.abs(r.net-cmp.best)<0.5?' class="best"':''}>${m0(r.net)}<small>${r.kind==='none'?`投資${Math.round(r.inv).toLocaleString('ja-JP')}万<br>残高${Math.round(r.bal).toLocaleString('ja-JP')}万`:`差 ${d>=0?'+':'−'}${Math.round(Math.abs(d)).toLocaleString('ja-JP')}万<br>残高${Math.round(r.bal).toLocaleString('ja-JP')}万`}</small></td></tr>`}).join('')}</tbody></table></div>
+<p class="note">「まとめて返済」は、途中は繰上返済せずに投資を育て、投資がローンの残りを上回った年の12月に投資から一括で返す場合です。${P.dedEnd>0?`住宅ローン控除が終わる${P.dedEnd}年までは一括返済しません(上回っても${+P.dedEnd+1}年1月まで待ちます)。`:''}途中の毎月の返済は上限を超えることがあります(赤字)。</p>`}
   $('recBox').innerHTML=h;
   if($('applyRec'))$('applyRec').onclick=()=>{for(const r of recs)P.pp.push({...r.x});renderPP();changed()};
   $('recBox').querySelectorAll('[data-cap]').forEach(b=>{const go=()=>{P.capPct=+b.dataset.cap;const q=$('q-capPct');if(q)q.value=P.capPct;changed()};b.onclick=go;if(b.tagName==='TR')b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
