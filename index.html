@@ -23,12 +23,34 @@ h1{font-size:clamp(30px,4.4vw,46px)}
 h2{font-size:clamp(21px,2.4vw,26px);margin-bottom:8px}
 p{margin:0 0 10px}
 .small{font-size:13px;color:var(--sub)}
-.wrap{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "s";max-width:1400px;margin:0 auto}
-.a{grid-area:a}.s{grid-area:s;background:var(--panel)}.b{grid-area:b}
-.pad{padding:clamp(18px,3vw,34px) max(4vw,16px)}
-.sec{border-top:2px solid var(--line)}
-@media(min-width:1040px){.wrap{grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"a s"}
-.s{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;border-left:1px solid var(--line)}}
+.wrap{max-width:860px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,16px) 40px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.quick{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:14px 0 12px}.quick .ql{font-size:14px;font-weight:700}
+.cards{display:grid;gap:10px}
+.card{border:2px solid var(--line);border-radius:12px;background:var(--bg)}
+.card[open]{border-color:var(--ink)}
+.card>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:14px 16px;position:relative;padding-right:40px}
+.card>summary::-webkit-details-marker{display:none}
+.card>summary::after{content:"";position:absolute;right:16px;top:20px;width:9px;height:9px;border-right:2.5px solid var(--sub);border-bottom:2.5px solid var(--sub);transform:rotate(45deg);transition:transform .2s}
+.card[open]>summary::after{transform:rotate(-135deg);top:24px}
+.card .q{font-size:14px;font-weight:700;color:var(--sub)}
+.card .badge{grid-row:1;grid-column:2;justify-self:end;font-size:13px;font-weight:800;padding:2px 10px;border-radius:99px;background:var(--panel);color:var(--sub);white-space:nowrap}
+.badge.ok{background:light-dark(#d9eef3,#163c4a);color:var(--seaInk)}.badge.warn{background:light-dark(#f6e3d2,#43280f);color:var(--brown)}.badge.bad{background:light-dark(#fbd9ea,#4a1631);color:var(--mag)}
+.card .a{grid-column:1/-1;font-size:clamp(20px,2.6vw,26px);font-weight:800;line-height:1.3}.card .a small{font-size:14px;font-weight:600;color:var(--sub);margin-left:4px}
+.card .s{grid-column:1/-1;font-size:14px;color:var(--sub)}
+.card .body{padding:0 16px 16px;border-top:1px solid var(--line);padding-top:12px}
+.card h3,.data h3{font-size:16px;margin:18px 0 6px}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.empty{padding:6px 0;color:var(--sub)}.empty button{margin-left:8px}
+.lead2{margin-top:12px}
+.data{margin-top:22px;border-top:2px solid var(--line);padding-top:6px}.data>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.dsec{margin-top:10px}.foot{margin-top:24px}
+.backdrop{position:fixed;inset:0;background:rgb(0 0 0/.35);z-index:19}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);overflow-y:auto;z-index:20;background:var(--panel);padding:16px 18px 40px;box-shadow:-6px 0 24px rgb(0 0 0/.2)}
+.dhead{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-16px;background:var(--panel);padding:6px 0;z-index:2}
+#safe{height:180px;touch-action:pan-y}
+.nw{white-space:nowrap}
 .verdict{font-size:clamp(19px,2.2vw,24px);font-weight:600;margin-top:12px;max-width:44em}
 .verdict b{color:var(--mag)}
 .figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;margin:18px 0;background:var(--line);border:2px solid var(--line)}
@@ -106,74 +128,89 @@ details.box{border-top:2px solid var(--line);padding-top:6px;margin-bottom:14px}
 </head>
 <body>
 <div class="wrap">
-
-<section class="a pad">
+<header class="top">
 <h1>住宅ローン編</h1>
-<div class="tabs" role="tablist" aria-label="表示の切り替え">
-<button type="button" role="tab" id="t-pay" data-tab="pay" aria-controls="p-pay" aria-selected="true">返済</button>
-<button type="button" role="tab" id="t-inv" data-tab="inv" aria-controls="p-inv" aria-selected="false">投資と繰上返済</button>
-<button type="button" role="tab" id="t-more" data-tab="more" aria-controls="p-more" aria-selected="false">詳しく見る</button>
+<button type="button" id="openCond" class="primary">条件を編集</button>
+</header>
+<div class="quick">
+<span class="ql">この先の金利</span>
+<div class="seg" id="scSeg"></div>
 </div>
 
-<div class="panel" id="p-pay" role="tabpanel" aria-labelledby="t-pay">
-<p class="verdict" id="verdict">計算しています…</p>
-<div class="figs f3" id="figs"></div>
-<div class="key"><span style="--c:var(--brown)">元金</span><span style="--c:var(--int)">利息</span><span style="--c:var(--mag)">払えていない利息</span><span class="ln" style="--c:var(--seaInk)">● 繰上返済</span><span class="tx">▼ 返済額の見直し</span></div>
-<p class="hint">グラフをタップ(パソコンはマウスを乗せる)と、その年の内訳が出ます。</p>
+<div class="cards">
+<details class="card" id="c1">
+<summary><span class="q">返済を続けられる？</span><span class="badge" id="c1b"></span><span class="a" id="c1a">計算しています…</span><span class="s" id="c1s"></span></summary>
+<div class="body">
+<div class="key"><span style="--c:var(--brown)">元金</span><span style="--c:var(--int)">利息</span><span style="--c:var(--mag)">払えていない利息</span><span class="tx">▼ 返済額の見直し</span><span class="tx" style="color:var(--seaInk)">● 繰上返済</span></div>
+<p class="hint">グラフをタップ(マウスを乗せる)と、その年の内訳が出ます。</p>
 <div class="cw"><svg id="pay" role="img" aria-label="年ごとの毎月の返済額と内訳"></svg>
 <svg id="rate" role="img" aria-label="年ごとの金利"></svg><div class="tip" id="tipPay" hidden></div></div>
-<details class="help"><summary>グラフの見方</summary>
-<p>棒は土地と建物を合わせた毎月の返済額(その年の平均)。▼はどちらかの返済額の見直し、●は繰上返済した年。下の線は金利で、半年ごとに変わります。入力例はサンプルです。</p></details>
+<div class="figs f3" id="figs"></div>
 </div>
+</details>
 
-<div class="panel" id="p-inv" role="tabpanel" aria-labelledby="t-inv" hidden>
-<p class="verdict" id="invLead"></p>
+<details class="card" id="c2">
+<summary><span class="q">金利がどこまで上がると危ない？</span><span class="badge" id="c2b"></span><span class="a" id="c2a"></span><span class="s" id="c2s"></span></summary>
+<div class="body">
+<div class="key"><span class="ln" style="--c:var(--brown)">想定の金利</span><span class="ln" style="--c:var(--mag)">元金が止まる金利(毎月の返済×12÷残高)</span></div>
+<p class="hint">2本の線の間が余裕です。金利の線が上の線に届くと、返済しても元金が減らなくなります。</p>
+<div class="cw"><svg id="safe" role="img" aria-label="年ごとの金利と元金が止まる金利"></svg><div class="tip" id="tipSafe" hidden></div></div>
+<p id="thr"></p>
+<h3>金利の見通しごとの比較</h3>
+<div class="cmp">
+<div><b>最大の毎月返済額</b><div class="bars" id="cmpPay"></div></div>
+<div><b>これから払う利息(一括返済があれば込み)</b><div class="bars" id="cmpInt"></div></div>
+</div>
+</div>
+</details>
+
+<details class="card" id="c3">
+<summary><span class="q">投資でいつ完済できる？</span><span class="badge" id="c3b"></span><span class="a" id="c3a"></span><span class="s" id="c3s"></span></summary>
+<div class="body">
+<div id="c3empty" class="empty" hidden>条件の「投資」に今の投資額と毎月の積立を入れると出ます。<button type="button" data-open="invSec">投資を入れる</button></div>
+<div id="c3main">
+<div class="key"><span class="ln" style="--c:var(--brown)">ローン残高</span><span class="ln" style="--c:var(--seaInk)">投資(売った場合の手取り)</span><span style="--c:var(--sea)">10回に1回の悪い場合〜良い場合</span><span class="tx" style="color:var(--mag)">▼ 投資から繰上返済</span><span id="ipKey" style="--c:var(--mag)" hidden>積立を変えた年</span></div>
+<p class="hint">2本の線が交わった後は、投資を売ればいつでも完済できます。</p>
+<div class="cw"><svg id="inv" role="img" aria-label="年ごとのローン残高と投資額"></svg><div class="tip" id="tipInv" hidden></div></div>
 <div class="figs f3" id="invFigs"></div>
-<div class="key"><span class="ln" style="--c:var(--brown)">ローン残高</span><span class="ln" style="--c:var(--seaInk)">投資</span><span style="--c:var(--sea)">投資の幅</span><span class="tx" style="color:var(--mag)">▼ 投資から繰上返済</span><span id="ipKey" style="--c:var(--mag)" hidden>積立を変えた年</span></div>
-<p class="hint">グラフをタップ(パソコンはマウスを乗せる)と、その年の数字が出ます。</p>
-<div class="cw"><svg id="inv" role="img" aria-label="年ごとのローン残高と投資額"></svg>
-<div class="key"><span class="ln" style="--c:var(--brown)">ローンの実質金利</span><span class="ln" style="--c:var(--seaInk)">投資の想定利回り</span><span class="ln" style="--c:var(--mag)">元金が止まる金利</span><span style="--c:var(--int)">繰上返済が有利な年</span></div>
-<svg id="gap" role="img" aria-label="年ごとの実質金利と投資の想定利回り"></svg><div class="tip" id="tipInv" hidden></div></div>
-<details class="help"><summary>グラフの見方</summary>
-<p>投資の線は想定利回りどおりの場合で、売った場合の手取りです。帯は10回に1回の悪い場合〜良い場合。2本の線が交わった後は、投資を売ればいつでも完済できます。</p>
-<p>繰上返済は「ローンの実質金利(住宅ローン控除を引いた金利)と同じ利回りを、値下がりの心配なしに確実に得る」のと同じです。実質金利が想定利回りを上回る年(色つき)は繰上返済が有利、下回る年は投資を続ける方が有利な見込みです。</p>
-<p>元金が止まる金利(毎月の返済×12÷残高)に実際の金利が近づくほど、元金が減らない危ない状態です。▼は投資信託から繰上返済した年と額、下の端の色は積立額を変えた年(赤=減らした・青=増やした)です。</p></details>
-<div class="sec2">
-<h2>繰上返済の効果</h2>
-<p id="ppLead"></p>
+</div>
+</div>
+</details>
+
+<details class="card" id="c4">
+<summary><span class="q">繰上返済はいつ？</span><span class="badge" id="c4b"></span><span class="a" id="c4a"></span><span class="s" id="c4s"></span></summary>
+<div class="body">
+<div id="c4main">
+<div class="key"><span class="ln" style="--c:var(--brown)">ローンの実質金利(控除後)</span><span class="ln" style="--c:var(--seaInk)">投資の想定利回り</span><span style="--c:var(--int)">繰上返済が有利な年</span></div>
+<p class="hint">繰上返済は「実質金利と同じ利回りを確実に得る」のと同じ。実質金利が想定利回りを上回る年(色つき)は繰上返済が有利です。</p>
+<div class="cw"><svg id="gap" role="img" aria-label="年ごとの実質金利と投資の想定利回り"></svg><div class="tip" id="tipGap" hidden></div></div>
+<div class="figs f3" id="c4figs"></div>
+</div>
+<h3>繰上返済を試す</h3>
+<p class="small">時期と金額を入れると、すべてのカードに反映されます。チェックすると投資信託から、しなければ預金から出す扱いです。</p>
+<div id="ppList"></div>
+<button id="addPP" type="button">繰上返済を追加</button>
+<p id="ppLead" class="lead2"></p>
 <div class="figs f3" id="ppFigs"></div>
 </div>
+</details>
 </div>
 
-<div class="panel" id="p-more" role="tabpanel" aria-labelledby="t-more" hidden>
-<div class="sec2 first">
-<h2>その他の数字</h2>
-<div class="figs f3" id="moreFigs"></div>
+<details class="data" id="dataSec">
+<summary>データ(年ごとの表・5年ごとの見直し・計算の前提)</summary>
+<div class="dsec">
+<h3>年ごとの表</h3>
+<p class="small">毎月の額は円、残高は万円。ローンごとの毎月の額は12月時点、合計と利息はその年の平均。色つきの行は返済額の見直しがある年。</p>
+<button type="button" id="csv">CSVで保存</button>
+<div class="scroll" style="max-height:70vh;margin-top:10px"><table id="tbl"></table></div>
 </div>
-<div class="sec2">
-<h2>5年ごとの返済額の見直し</h2>
+<div class="dsec">
+<h3>5年ごとの返済額の見直し</h3>
 <p id="revLead"></p>
 <div class="scroll"><table id="revT"></table></div>
 </div>
-<div class="sec2">
-<h2>どこまで上がると「最後に一括返済」が残るか</h2>
-<p id="thr"></p>
-</div>
-<div class="sec2">
-<h2>金利シナリオで比べる</h2>
-<p class="small">今の条件のまま、金利の動きだけを変えた場合。</p>
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px">
-<div><b>最大の毎月返済額(合計)</b><div class="bars" id="cmpPay"></div></div>
-<div><b>これから払う利息の合計(一括返済があれば込み)</b><div class="bars" id="cmpInt"></div></div>
-</div>
-</div>
-<div class="sec2">
-<h2>年ごとの表(返済予定表と見比べ用)</h2>
-<p class="small">毎月の額は円、残高は万円。ローンごとの毎月の額はその年の12月時点(最終年は最終回)、合計と利息はその年の平均。残高は年末時点。色つきの行は返済額の見直しがある年。</p>
-<div class="scroll" style="max-height:70vh"><table id="tbl"></table></div>
-</div>
-<div class="sec2">
-<h2>この計算の前提</h2>
+<div class="dsec">
+<h3>計算の前提</h3>
 <ul>
 <li>残りの回数は、今月から最終期日の月までで数えます。返済額の見直し(5年ごと)は借入日から60か月ごとの月に行います。</li>
 <li>元利均等返済。金利は半年ごと(4月・10月の基準金利を、7月・1月の返済分から適用)に、選んだシナリオに沿って変わります。「上がって下がる」は、上限まで上がった後、指定の年数そのままで、その後少しずつ下がる想定です。</li>
@@ -185,41 +222,30 @@ details.box{border-top:2px solid var(--line);padding-top:6px;margin-bottom:14px}
 <li>銀行ごとに細かい扱い(見直しの月、未払利息の計算)が違うので、数万円単位のずれは出ます。</li>
 </ul>
 </div>
+</details>
+<p class="small foot">入力はこのブラウザにだけ保存されます。<a href="overview.html">家計全体の航路図(試作版)へ</a></p>
 </div>
-</section>
 
-<aside class="s pad" aria-label="条件">
-<h2>条件</h2>
-<p class="small">入力はこのブラウザにだけ保存されます。返済予定表を手元に置いて入れてください。</p>
+<div class="backdrop" id="backdrop" hidden></div>
+<aside class="drawer" id="cond" aria-label="条件" hidden>
+<div class="dhead"><h2>条件</h2><button type="button" id="closeCond">閉じる</button></div>
+<p class="small">返済予定表を手元に置いて入れてください。変えるとすぐ結果に反映されます。</p>
 <div id="loans"></div>
-<fieldset><legend>この先の金利</legend>
-<div class="seg" id="scSeg"></div>
-<details class="adv"><summary>細かく決める</summary>
-<p class="small">土地・建物とも、今の金利からこの幅で動く想定。</p>
-<div id="scen"></div></details>
+<fieldset><legend>この先の金利(細かく決める)</legend>
+<p class="small">土地・建物とも、今の金利からこの幅で動く想定。上の「この先の金利」のボタンで選んだ値が入ります。</p>
+<div id="scen"></div>
 </fieldset>
-<fieldset><legend>投資</legend>
+<fieldset id="invSec"><legend>投資</legend>
 <p class="small">売ればローンに回せる投資だけ(iDeCoは除く)。</p>
 <div id="invF"></div>
-<details class="adv"><summary>詳しい設定(口座・積立を変える期間)</summary>
 <div id="invF2"></div>
 <p class="small" style="margin-top:8px">一時的に積立を減らす・止める・増やす期間。期間中はこちらの額になります。</p>
 <div id="ipList"></div>
 <button id="addIP" type="button">積立額を変える期間を追加</button>
-</details>
 </fieldset>
-<fieldset><legend>繰上返済</legend>
-<p class="small">チェックすると投資信託から、しなければ預金から出す扱い。効果は「投資と繰上返済」に出ます。</p>
-<div id="ppList"></div>
-<button id="addPP" type="button">繰上返済を追加</button>
-</fieldset>
-<details class="adv box"><summary>その他の設定(生まれ年・住宅ローン控除・見直しルール)</summary>
-<div id="common"></div>
-</details>
+<fieldset><legend>その他</legend><div id="common"></div></fieldset>
 <button id="reset" type="button">サンプルに戻す</button>
-<p class="small" style="margin-top:16px"><a href="overview.html">家計全体の航路図(試作版)へ</a></p>
 </aside>
-</div>
 
 <script>
 {
@@ -408,7 +434,7 @@ function bindTip(key,svgs,tip,L,bw,rows,html){
   const w=tip.parentElement;w.onpointerleave=e=>{if(e.pointerType==='mouse')hideTip(key)};
   const k=rows.findIndex(r=>r.y===SEL[key]);if(k>=0)show(k);else tip.hidden=true;
 }
-const TIPS={pay:['tipPay','pay','rate'],inv:['tipInv','inv','gap']};
+const TIPS={pay:['tipPay','pay','rate'],inv:['tipInv','inv'],gap:['tipGap','gap'],safe:['tipSafe','safe']};
 function hideTip(key){delete SEL[key];const [t,...sv]=TIPS[key];$(t).hidden=true;for(const id of sv){const g=$(id).querySelector('.cur');if(g)g.innerHTML=''}}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.cw'))for(const k in TIPS)if(SEL[k]!=null)hideTip(k)});
 function yLbl(x,H,y,ag){return `<text x="${x}" y="${H-(ag?20:6)}" text-anchor="middle" font-size="12" fill="var(--sub)">${y}</text>`+(ag?`<text x="${x}" y="${H-5}" text-anchor="middle" font-size="11" fill="var(--sub)">${ageOf(y)??''}${ageOf(y)!=null?'歳':''}</text>`:'')}
@@ -457,6 +483,10 @@ const ro1=new ResizeObserver(draw);ro1.observe($('pay'));
 
 const figH=(a,raw)=>a.map(([k,val,c,nn])=>`<div class="fig"><div class="k">${k}</div><div class="v ${c}">${esc(val)}</div><div class="n">${raw?nn:esc(nn)}</div></div>`).join('');
 const MORE={loan:[],inv:[]};
+function setCard(n,[cls,b],a,sub){const e=$('c'+n+'b');e.className='badge '+(cls||'');e.textContent=b;$('c'+n+'a').innerHTML=a;$('c'+n+'s').innerHTML=sub}
+const man=v=>(Math.round(v*10)/10).toFixed(1)+'万円';
+let LYG=null;
+function stepPts(rows,k,L,bw,yf,top,c,dash,w){const segs=[[]];rows.forEach((r,i)=>{if(r[k]==null||r[k]>top){if(segs[segs.length-1].length)segs.push([]);return}segs[segs.length-1].push(`${(L+i*bw).toFixed(1)},${yf(r[k]).toFixed(1)}`,`${(L+(i+1)*bw).toFixed(1)},${yf(r[k]).toFixed(1)}`)});return segs.filter(p=>p.length).map(p=>`<polyline points="${p.join(' ')}" fill="none" stroke="var(${c})" stroke-width="${w||2.5}" stroke-dasharray="${dash||''}" stroke-linejoin="round"/>`).join('')}
 /* ---------- 投資 ---------- */
 const SIG=0.15,TAX=0.20315;let INV=null;
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -476,7 +506,8 @@ function invPath(K,extra,wd,rand){
 }
 function runInv(R){
   INV=null;
-  MORE.inv=[];if(!(P.inv0>0||P.mon>0||P.ip.some(x=>x.amt>0))){$('invLead').textContent='条件の「投資」に今の投資額と毎月の積立を入れると、ローン残高と並べて出ます。';$('invFigs').innerHTML='';return}
+  MORE.inv=[];if(!(P.inv0>0||P.mon>0||P.ip.some(x=>x.amt>0))){$('c3empty').hidden=false;$('c3main').hidden=true;$('c4main').hidden=true;setCard(3,['','未入力'],'投資額を入れると出ます','「条件を編集」の「投資」から');setCard(4,['','未入力'],'投資額を入れると出ます','投資の想定利回りと比べて判断します');return}
+  $('c3empty').hidden=true;$('c3main').hidden=false;$('c4main').hidden=false;
   const B=R.ppTot?calc({noPP:true}):R,endMi=Math.max(...B.L.map(l=>l.endMi)),K=endMi-NOW+1;
   const extra=R.ppTot?Array.from({length:K},(_,k)=>(B.mp[k]||0)-(R.mp[k]||0)):[];
   const wd=R.ppTot?R.ppI:[];
@@ -495,24 +526,23 @@ function runInv(R){
   const r0=rows[0],cross=rows.find(r=>r.inv>=r.bal),crossLo=rows.find(r=>r.lo>=r.bal),last=rows[rows.length-1];
   const adv=rows.filter(r=>r.eff!=null&&r.eff>retN),first=adv[0],tight=rows.filter(r=>r.be!=null).reduce((a,b)=>!a||b.be-b.rate<a.be-a.rate?b:a,null);
   const when=r=>!r?'完済まで超えない':r===r0?'今すでに':ya(r.y),tx=P.acct==='tax'?'(税引後)':'';
-  const fCross=['投資がローン残高を超える',when(cross),cross?'good':'warn',`悪い場合(10回に1回)は${when(crossLo)}`];
-  const fFirst=['繰上返済が有利になる年',first?`${ya(first.y)}から`:'なし',first?'warn':'good',first?(P.dedEnd&&first.y===+P.dedEnd+1?'住宅ローン控除が終わる年から':`実質金利が想定利回り${fx(retN)}${tx}を超える`):`実質金利が想定利回り${fx(retN)}${tx}を超えない`];
-  const fNow=r0.eff!=null?['今の判断',r0.eff>retN?'繰上返済が有利':'投資が有利',r0.eff>retN?'warn':'good',`実質金利 ${fx(r0.eff)}${r0.ded?`(控除で−${fx(r0.ded)})`:''} ${r0.eff>retN?'>':'<'} 想定利回り ${fx(retN)}${tx}`]:null;
+  const fFirst=['繰上返済が有利になる年',first?`${ya(first.y)}から`:'なし',first?'warn':'good',first?(P.dedEnd&&first.y===+P.dedEnd+1?'住宅ローン控除が終わる年から':`実質金利が想定利回り${fx(retN)}${tx}を超える年`):`実質金利が想定利回り${fx(retN)}${tx}を超えない`];
   let tot=0;for(let mi=NOW;mi<=endMi;mi++)tot+=monAt(mi);
-  const more=[];
-  if(tight)more.push(['元金が止まる金利までの余裕',`最小 ${fx(tight.be-tight.rate)}`,tight.be-tight.rate<1?'warn':'',`${tight.y}年(金利 ${fx(tight.rate)}・${fx(tight.be)}で元金が止まる)。今は ${fx(r0.rate)} に対して ${fx(r0.be)}`]);
-  more.push(['完済の年の投資',m0(last.inv),'',`${last.y}年末。悪い場合 ${m0(last.lo)}・良い場合 ${m0(last.hi)}。これからの積立の合計 ${m0(tot)}`]);
-  let lead=cross?(cross===r0?'投資はすでにローン残高を上回っています。':`投資がローン残高を超えるのは<b class="good">${ya(cross.y)}</b>の見込み。`):'この積立では、完済まで投資がローン残高を超えません。';
-  lead+=first?`繰上返済は<b class="warn">${ya(first.y)}から</b>有利になります。`:'繰上返済より投資を続ける方が有利な見込みです。';
-  const figs=[fCross,fFirst];
+  setCard(3,crossLo?['ok','見込みあり']:cross?['warn','悪い場合は届かない']:['bad','届かない'],
+    cross?(cross===r0?'今すでに完済できる額':`${ya(cross.y)}`):'完済までに届かない',
+    `悪い場合(10回に1回)は${when(crossLo)}`+(cross&&cross!==r0?'。以降は売ればいつでも完済できる':''));
+  $('invFigs').innerHTML=figH([['完済の年の投資',m0(last.inv),'',`${last.y}年末。悪い場合 ${m0(last.lo)}・良い場合 ${m0(last.hi)}`],
+    ['これからの積立の合計',m0(tot),'',`今の投資 ${m0(P.inv0||0)}・毎月 ${y0(P.mon||0)}`],
+    ['想定利回り',fx(retN),'',P.acct==='tax'?'課税口座(税引後)':'NISA(非課税)']]);
+  setCard(4,r0.eff>retN?['warn','今が有利']:first?['',`${first.y}年から`]:['ok','今は不要'],
+    r0.eff>retN?'今は繰上返済が有利':first?`${ya(first.y)}から繰上返済が有利`:'投資を続ける方が有利',
+    `実質金利 ${fx(r0.eff)} ${r0.eff>retN?'>':'<'} 想定利回り ${fx(retN)}${tx}`);
+  const f4=[fFirst];
+  if(P.dedEnd)f4.push(['住宅ローン控除',`${P.dedEnd}年まで`,'',`その間は実質金利が最大0.7%下がる(今は−${fx(r0.ded)})`]);
   if(R.ppTot){const cash=R.ppTot-R.ppInv,a=A.y[y1]+cash,b=det.y[y1],d=b-a;
-    figs.push(['繰上返済した場合との差',d>=0?`繰上返済 +${m0(d)}`:`投資を続ける +${m0(-d)}`,d>=0?'good':'warn',`${y1}年末の資産:しない場合 ${m0(a)}・する場合 ${m0(b)}`]);
-    if(fNow)more.unshift(fNow);
-    if(det.short>0.5)lead+=`<span class="warn">投資信託から取り崩す額が投資の残高より多い時期があります(不足 ${m0(det.short)})。</span>`}
-  else if(fNow)figs.push(fNow);
-  MORE.inv=more;
-  $('invLead').innerHTML=lead;
-  $('invFigs').innerHTML=figH(figs);
+    f4.push(['繰上返済した場合との差',d>=0?`繰上返済 +${m0(d)}`:`投資を続ける +${m0(-d)}`,d>=0?'good':'warn',`${y1}年末の資産:しない場合 ${m0(a)}・する場合 ${m0(b)}`]);
+    if(det.short>0.5)$('ppLead').innerHTML+=`<span class="warn">投資信託から取り崩す額が投資の残高より多い時期があります(不足 ${m0(det.short)})。</span>`}
+  $('c4figs').innerHTML=figH(f4);
 }
 function drawInv(){
   const sv=$('inv'),gv=$('gap');
@@ -532,56 +562,73 @@ function drawInv(){
   if(ci>0){const X=cx(ci),lb=W<600?`${rows[ci].y}年 投資が上回る`:`${ya(rows[ci].y)} 投資が残高を超える`,tw=lb.length*13,R2=X+5+tw>W-Rm;s+=`<line x1="${X}" x2="${X}" y1="${T}" y2="${H-Bm}" stroke="var(--ink)" stroke-dasharray="3 3"/><text x="${R2?Math.max(L+tw,X-5):X+5}" y="${T+12}" text-anchor="${R2?'end':'start'}" font-size="13" font-weight="800" fill="var(--ink)">${esc(lb)}</text>`}
   s+=`<g class="cur" pointer-events="none"></g><rect class="hit" x="${L}" y="0" width="${W-L-Rm}" height="${H}" fill="transparent"/>`;
   sv.innerHTML=s;
-  // 金利と利回り
-  const H2=gv.clientHeight,eff=rows.filter(r=>r.eff!=null);
+  bindTip('inv',[sv],$('tipInv'),L,bw,rows,r=>{const d=r.inv-r.bal;
+    return tipH(r.y).replace('年<','年末<')+`<div class="r"><span><i class="ln" style="--c:var(--brown)"></i>ローン残高</span><b>${m0(r.bal)}</b></div>
+<div class="r"><span><i class="ln" style="--c:var(--seaInk)"></i>投資(想定どおり)</span><b>${m0(r.inv)}</b></div>
+<div class="r cap"><span><i style="--c:var(--sea)"></i>幅(悪い〜良い)</span><b>${Math.round(r.lo).toLocaleString('ja-JP')}〜${m0(r.hi)}</b></div>
+<div class="r ${d>=0?'g':'w'}"><span>${d>=0?'投資が上回る':'残高の方が多い'}</span><b>${m0(Math.abs(d))}</b></div>
+<div class="r"><span>積立${INV.vary?'(その年の平均)':''}</span><b>月${y0(r.mon)}</b></div>`+(r.wd>0.5?`<div class="r w"><span>繰上返済で取り崩し</span><b>−${m0(r.wd)}</b></div>`:'')});
+}
+function drawGap(){
+  const gv=$('gap');if(!INV){gv.innerHTML='';return}
+  const W=gv.clientWidth,H2=gv.clientHeight;if(!W)return;
+  const rows=INV.rows,n=rows.length,L=W<500?46:56,Rm=12,bw=(W-L-Rm)/n,cx=i=>L+(i+0.5)*bw,step=n>25?5:n>12?2:1,eff=rows.filter(r=>r.eff!=null);
   const top=Math.max(3,INV.retN*1.6,...eff.map(r=>Math.max(r.eff,r.rate)*1.4)),y2=v=>10+(1-Math.min(v,top)/top)*(H2-34);
   let t=`<g class="cur" pointer-events="none"></g>`;
   rows.forEach((r,i)=>{if(r.eff!=null&&r.eff>INV.retN)t+=`<rect x="${(L+i*bw).toFixed(1)}" y="10" width="${bw.toFixed(1)}" height="${H2-34}" fill="var(--int)" opacity="0.55"/>`});
   for(const v of ticks(top))t+=`<line x1="${L}" x2="${W-Rm}" y1="${y2(v)}" y2="${y2(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y2(v)+4}" text-anchor="end" font-size="12" fill="var(--sub)">${v}%</text>`;
   rows.forEach((r,i)=>{if((r.y-rows[0].y)%step===0)t+=`<text x="${cx(i).toFixed(1)}" y="${H2-8}" text-anchor="middle" font-size="12" fill="var(--sub)">${r.y}</text>`});
-  const stepL=(k,c,dash)=>{const segs=[[]];rows.forEach((r,i)=>{if(r[k]==null||r[k]>top){if(segs[segs.length-1].length)segs.push([]);return}segs[segs.length-1].push(`${(L+i*bw).toFixed(1)},${y2(r[k]).toFixed(1)}`,`${(L+(i+1)*bw).toFixed(1)},${y2(r[k]).toFixed(1)}`)});return segs.filter(p=>p.length).map(p=>`<polyline points="${p.join(' ')}" fill="none" stroke="var(${c})" stroke-width="2.5" stroke-dasharray="${dash}" stroke-linejoin="round"/>`).join('')};
-  t+=stepL('be','--mag','5 4')+stepL('eff','--brown','');
+  t+=stepPts(rows,'eff',L,bw,y2,top,'--brown');
   t+=`<line x1="${L}" x2="${W-Rm}" y1="${y2(INV.retN)}" y2="${y2(INV.retN)}" stroke="var(--seaInk)" stroke-width="2.5" stroke-dasharray="8 4"/>`;
   t+=`<rect class="hit" x="${L}" y="0" width="${W-L-Rm}" height="${H2}" fill="transparent"/>`;
   gv.innerHTML=t;
-  bindTip('inv',[sv,gv],$('tipInv'),L,bw,rows,r=>{const d=r.inv-r.bal;
-    return tipH(r.y).replace('年<','年末<')+`<div class="r"><span><i class="ln" style="--c:var(--brown)"></i>ローン残高</span><b>${m0(r.bal)}</b></div>
-<div class="r"><span><i class="ln" style="--c:var(--seaInk)"></i>投資(想定どおり)</span><b>${m0(r.inv)}</b></div>
-<div class="r cap"><span><i style="--c:var(--sea)"></i>幅(悪い〜良い)</span><b>${Math.round(r.lo).toLocaleString('ja-JP')}〜${m0(r.hi)}</b></div>
-<div class="r ${d>=0?'g':'w'}"><span>${d>=0?'投資が上回る':'残高の方が多い'}</span><b>${m0(Math.abs(d))}</b></div>
-<div class="r"><span>積立${INV.vary?'(その年の平均)':''}</span><b>月${y0(r.mon)}</b></div>`+(r.wd>0.5?`<div class="r w"><span>繰上返済で取り崩し</span><b>−${m0(r.wd)}</b></div>`:'')+`<hr>`+
-(r.eff!=null?`<div class="r"><span><i class="ln" style="--c:var(--brown)"></i>実質金利${r.ded?'(控除後)':''}</span><b>${fx(r.eff)}</b></div>${r.ded?`<div class="r cap"><span>控除前</span><b>${fx(r.rate)}</b></div>`:''}
+  bindTip('gap',[gv],$('tipGap'),L,bw,rows,r=>tipH(r.y)+(r.eff!=null?`<div class="r"><span><i class="ln" style="--c:var(--brown)"></i>実質金利${r.ded?'(控除後)':''}</span><b>${fx(r.eff)}</b></div>${r.ded?`<div class="r cap"><span>控除前</span><b>${fx(r.rate)}</b></div>`:''}
 <div class="r"><span><i class="ln" style="--c:var(--seaInk)"></i>想定利回り</span><b>${fx(INV.retN)}</b></div>
-<div class="r"><span><i class="ln" style="--c:var(--mag)"></i>元金が止まる金利</span><b>${fx(r.be)}</b></div>
-<div class="${r.eff>INV.retN?'w':'g'}">${r.eff>INV.retN?'→ 繰上返済が有利な年':'→ 投資を続ける方が有利な年'}</div>`:'<div class="g">ローンは完済済み</div>')});
+<div class="${r.eff>INV.retN?'w':'g'}">${r.eff>INV.retN?'→ 繰上返済が有利な年':'→ 投資を続ける方が有利な年'}</div>`:'<div class="g">ローンは完済済み</div>'));
 }
-const ro2=new ResizeObserver(drawInv);ro2.observe($('inv'));
+function drawSafe(){
+  const sv=$('safe');if(!LYG||!LYG.length){sv.innerHTML='';return}
+  const W=sv.clientWidth,H=sv.clientHeight;if(!W)return;
+  const rows=LYG,n=rows.length,L=W<500?46:56,Rm=12,T=10,Bm=24,bw=(W-L-Rm)/n,cx=i=>L+(i+0.5)*bw,step=n>25?5:n>12?2:1;
+  const top=Math.max(3,...rows.map(r=>r.rate*1.8),Math.min(...rows.map(r=>r.be))*1.35),y=v=>T+(1-Math.min(v,top)/top)*(H-T-Bm);
+  let t=`<g class="cur" pointer-events="none"></g>`;
+  rows.forEach((r,i)=>{if(r.m<1)t+=`<rect x="${(L+i*bw).toFixed(1)}" y="${T}" width="${bw.toFixed(1)}" height="${H-T-Bm}" fill="var(--int)" opacity="0.5"/>`});
+  for(const v of ticks(top))t+=`<line x1="${L}" x2="${W-Rm}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--sub)">${v}%</text>`;
+  rows.forEach((r,i)=>{if((r.y-rows[0].y)%step===0)t+=`<text x="${cx(i).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--sub)">${r.y}</text>`});
+  t+=stepPts(rows,'be',L,bw,y,top,'--mag','5 4')+stepPts(rows,'rate',L,bw,y,top,'--brown','',3);
+  t+=`<rect class="hit" x="${L}" y="0" width="${W-L-Rm}" height="${H}" fill="transparent"/>`;
+  sv.innerHTML=t;
+  bindTip('safe',[sv],$('tipSafe'),L,bw,rows,r=>tipH(r.y)+`<div class="r"><span><i class="ln" style="--c:var(--brown)"></i>想定の金利</span><b>${fx(r.rate)}</b></div>
+<div class="r"><span><i class="ln" style="--c:var(--mag)"></i>元金が止まる金利</span><b>${fx(r.be)}</b></div>
+<div class="r ${r.m<1?'w':'g'}"><span>余裕</span><b>+${fx(r.m)}</b></div>`);
+}
+const ro2=new ResizeObserver(drawInv);ro2.observe($('inv'));const ro3=new ResizeObserver(drawGap);ro3.observe($('gap'));const ro4=new ResizeObserver(drawSafe);ro4.observe($('safe'));
 
 /* ---------- 結果 ---------- */
 function run(){
   P.loans.forEach((L,j)=>{const f=info(L),el=$('info-'+j);if(!el)return;
     el.textContent=!(L.bal>0||L.amt>0)?'使わない(残高が空欄)':!f?'借入日・最終期日を確認してください':`残り${Math.floor(f.n/12)}年${f.n%12}か月(${f.n}回)・今の残高${L.bal>0?'':'(推定)'} ${m0(f.B)}・毎月 ${y0(f.fix)}${f.nr!==null&&P.rule!=='yearly'?`・次の見直し ${ym(f.nr)}`:''}`});
   const R=calc();RES=R;
-  if(!R.L.length){$('verdict').textContent='借入額・借入日・最終期日を入れてください。';$('figs').innerHTML='';INV=null;drawInv();return}
+  if(!R.L.length){for(const n of [1,2,3,4])setCard(n,['','—'],'ローンの条件を入れてください','「条件を編集」から');$('figs').innerHTML='';INV=null;LYG=null;drawInv();drawGap();drawSafe();return}
   document.querySelectorAll('#scSeg button').forEach((b,i)=>{const s=SC[i];b.setAttribute('aria-pressed',String(SK.every(k=>s[k]===P[k])))});
   const rows=R.rows,top=R.maxPay,mx=rows.find(r=>r.prin+r.int>=top-0.05);
   const parts=R.L.map(l=>`${l.name} ${y0(l.f.fix)}`).join('+');
-  let v=`毎月の返済は今の<b>${y0(R.now)}</b> → 最大<b>${y0(top)}</b>(${ya(mx.y)}ごろ)。`;
-  v+=R.balloon>0?`<b>最後に約${m0(R.balloon)}の一括返済</b>が残ります。`:'一括返済は残りません。';
-  $('verdict').innerHTML=v;
   const lastY=Math.max(...R.L.map(l=>Math.floor(l.f.e/12)));
   const fr=rows.filter(r=>r.full),sh0=rows[0].share,shM=rows.reduce((a,b)=>b.share>a.share?b:a,rows[0]);
   const rv=R.revs,up=rv.filter(x=>x.after>x.before+1e-6),big=rv.reduce((a,b)=>!a||b.after/b.before>a.after/a.before?b:a,null);
-  const figs=[['今の毎月の返済',y0(R.now),'',esc(parts)],
-    ['最大の毎月返済',y0(top),top>R.now*1.3?'warn':'',`${ya(mx.y)}ごろ(今の${Math.round(top/R.now*100)}%)`+(big?`・見直し1回で最大 +${((big.after/big.before-1)*100).toFixed(1)}%${big.capped?'(上限)':''}`:'')],
-    ['利息の割合',`${Math.round(sh0*100)}% → ${Math.round(shM.share*100)}%`,shM.share>=0.5?'warn':'',`最大は${shM.y}年。5割超で繰上返済を検討`+(shM.share>=1?'。100%超は元金が減らない':'')]];
-  if(R.balloon>0)figs[2]=['最後の一括返済',m0(R.balloon),'warn',`${(rows.find(r=>r.balloon>0)||{}).y||''}年。未払利息は最大 ${m0(R.maxU)}`];
-  const more=[['これから払う利息',m0(R.interest),'',`残高 ${m0(R.L.reduce((a,l)=>a+l.B0,0))}・完済 ${ya(lastY)}`]];
-  if(R.balloon>0)more.push(['利息の割合',`${Math.round(sh0*100)}% → ${Math.round(shM.share*100)}%`,'warn',`最大は${shM.y}年`]);
-  else more.push(['最後の一括返済','なし','good',R.maxU>0.5?`未払利息は最大 ${m0(R.maxU)}`:'未払利息は出ない']);
-  if(fr.length){const d0=fr[0],dm=fr.reduce((a,b)=>b.dec<a.dec?b:a);more.push(['1年で減る残高',`${m0(d0.dec)} → ${m0(dm.dec)}`,dm.dec<d0.dec*0.6?'warn':'',`いちばん減らないのは${dm.y}年(${d0.y}年の${Math.round(dm.dec/d0.dec*100)}%)`])}
-  MORE.loan=more;
+  setCard(1,R.balloon>0?['bad','危険']:(top>R.now*1.3||shM.share>=0.5)?['warn','注意']:['ok','安全'],
+    `毎月 ${man(R.now)} → 最大 ${man(top)}<small>${ya(mx.y)}ごろ</small>`,
+    R.balloon>0?`<span class="warn">最後に約${m0(R.balloon)}の一括返済が残る</span>`:`一括返済は残らない・完済 ${ya(lastY)}`);
+  const figs=[['利息の割合',`${Math.round(sh0*100)}% → ${Math.round(shM.share*100)}%`,shM.share>=0.5?'warn':'',`最大は${shM.y}年。5割超で繰上返済を検討`],
+    ['これから払う利息',m0(R.interest),'',`今の残高 ${m0(R.L.reduce((a,l)=>a+l.B0,0))}`],
+    ['見直し1回の上昇',big?`最大 +${((big.after/big.before-1)*100).toFixed(1)}%`:'なし',big&&big.capped?'warn':'',big?`${ym(big.mi)}・${esc(big.name)}${big.capped?'(上限の+25%)':''}`:'']];
   $('figs').innerHTML=figH(figs,true);
+  LYG=rows.map(r=>{const bal=r.per.reduce((a,Y)=>a+(Y?Y.B+Y.U:0),0);if(bal<=0.5)return null;
+    const rate=r.per.reduce((a,Y)=>a+(Y?Y.r*(Y.B+Y.U):0),0)/bal,be=r.per.reduce((a,Y)=>a+(Y&&Y.B+Y.U>0.5?Y.fix*12:0),0)/bal*100;return {y:r.y,rate,be,m:be-rate}}).filter(Boolean);
+  if(LYG.length){const r0=LYG[0],t=LYG.reduce((a,b)=>b.m<a.m?b:a);
+    setCard(2,t.m<1?['bad','危険']:t.m<2?['warn','注意']:['ok','余裕あり'],
+      `あと <span class="nw">+${fx(r0.m)}</span> の余裕`,
+      `今の金利 ${fx(r0.rate)}。${fx(r0.be)}を超えると元金が減らなくなる。一番余裕がないのは${ya(t.y)}で +${fx(t.m)}`)}
   // 繰上返済の効果
   if(!R.ppTot){$('ppLead').textContent=P.pp.length?'設定した時期には返済が終わっているか、金額が空欄です。':'条件の「繰上返済」で時期と金額を入れると、しない場合と比べた効果がここに出ます。';$('ppFigs').innerHTML=''}
   else{const B0=calc({noPP:true}),dI=B0.interest-R.interest;
@@ -616,15 +663,19 @@ function run(){
   const c1=v=>Math.round(v*10000).toLocaleString('ja-JP');
   $('tbl').innerHTML=`<thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="${r.review?'rv':''}"><td>${r.y}${ageOf(r.y)!=null?`(${ageOf(r.y)}歳)`:''}${r.review?(r.capped?' 見直し(上限)':' 見直し'):''}</td>${r.per.map(Y=>`<td>${Y?(Math.abs(Y.r0-Y.r)>1e-9?fx(Y.r0)+'→'+fx(Y.r):fx(Y.r)):'—'}</td>`).join('')}${r.per.map(Y=>`<td>${Y?c1(Y.fix):'—'}</td>`).join('')}<td>${c1(r.prin+r.int)}</td><td>${c1(r.int)}</td><td class="${r.share>=0.5?'neg':''}">${Math.round(r.share*100)}%</td><td class="${r.ua>0?'neg':''}">${r.ua>0?c1(r.ua):'—'}</td><td class="${r.pp?'good':''}">${r.pp?Math.round(r.pp).toLocaleString('ja-JP'):'—'}</td><td>${Math.round(r.dec).toLocaleString('ja-JP')}</td>${r.per.map(Y=>`<td class="${Y&&Y.balloon?'neg':''}">${Y?Math.round(Y.B+Y.U).toLocaleString('ja-JP')+(Y.balloon?`(一括${Math.round(Y.balloon).toLocaleString('ja-JP')}万)`:''):'—'}</td>`).join('')}</tr>`).join('')}</tbody>`;
   runInv(R);
-  $('moreFigs').innerHTML=figH([...MORE.loan,...MORE.inv],true);
-  draw();drawInv();
+  draw();drawInv();drawGap();drawSafe();
 }
-function setTab(t,save){for(const b of document.querySelectorAll('.tabs [role=tab]')){const on=b.dataset.tab===t;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;$('p-'+b.dataset.tab).hidden=!on}
-  if(save)try{localStorage.setItem('okane-tab',t)}catch(e){}requestAnimationFrame(()=>{draw();drawInv()})}
-document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[role=tab]');if(b)setTab(b.dataset.tab,true)});
-document.querySelector('.tabs').addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const bs=[...document.querySelectorAll('.tabs [role=tab]')],i=bs.findIndex(b=>b.getAttribute('aria-selected')==='true'),n=bs[(i+(e.key==='ArrowRight'?1:bs.length-1))%bs.length];n.focus();setTab(n.dataset.tab,true)});
 renderForm();run();
-{let t='pay';try{t=localStorage.getItem('okane-tab')||'pay'}catch(e){}setTab(['pay','inv','more'].includes(t)?t:'pay',false)}
+function openCond(sec){$('cond').hidden=false;$('backdrop').hidden=false;if(sec){const e=$(sec);if(e)e.scrollIntoView({block:'start'})}else $('cond').scrollTop=0;$('closeCond').focus()}
+function closeCond(){$('cond').hidden=true;$('backdrop').hidden=true;$('openCond').focus()}
+$('openCond').onclick=()=>openCond();$('closeCond').onclick=closeCond;$('backdrop').onclick=closeCond;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('cond').hidden)closeCond()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)openCond(b.dataset.open)});
+{let o=[];try{o=JSON.parse(localStorage.getItem('okane-open')||'[]')}catch(e){}for(const id of o){const d=$(id);if(d)d.open=true}}
+for(const d of document.querySelectorAll('details.card,details.data'))d.addEventListener('toggle',()=>{try{localStorage.setItem('okane-open',JSON.stringify([...document.querySelectorAll('details.card[open],details.data[open]')].map(x=>x.id)))}catch(e){}requestAnimationFrame(()=>{draw();drawInv();drawGap();drawSafe()})});
+$('csv').onclick=()=>{const q=v=>{v=String(v).trim();if(/^-?[\d,]+(\.\d+)?$/.test(v))v=v.replace(/,/g,'');return /[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v};
+  const lines=[...$('tbl').rows].map(tr=>[...tr.cells].map(c=>q(c.innerText)).join(','));
+  const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='money-compass-loan.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 }
 </script>
 </body>
