@@ -607,7 +607,8 @@ function drawInv(){
 <div class="r"><span>積立${INV.vary?'(その年の平均)':''}</span><b>月${y0(r.mon)}</b></div>`+(r.wd>0.5?`<div class="r w"><span>繰上返済で取り崩し</span><b>−${m0(r.wd)}</b></div>`:'')});
 }
 let REC=null;
-function planCap(R,capP){
+function planCap(R,capP,sc){
+  const C=()=>calc(sc||{});
   const capAmt=R.now*(1+capP/100),recs=[],rm=retMi(),rp=P.retPay>0&&rm<Infinity?Math.min(capAmt,+P.retPay):capAmt,capAt=k=>NOW+k>=rm?rp:capAmt;
   const dEnd=P.dedEnd>0?(+P.dedEnd+1)*12:0,minK=Math.max(1,dEnd-NOW+1);
   // 控除が終わるまでは繰上返済しないので、その間に上限を超える分は止められない
@@ -615,16 +616,20 @@ function planCap(R,capP){
   PPX=[];let cur=R,guard=0;
   while(guard++<24){
     const k=cur.fxT.findIndex((v,i)=>i>=minK&&v>capAt(i)+1e-4);if(k<0)break;
-    const wait=k===minK&&minK>1&&cur.fxT[k-1]>capAt(k-1)+1e-4,ret=!wait&&capAt(k)<capAt(k-1)-1e-9,cap=capAt(k);
-    let jj=-1,best=0;cur.L.forEach((l,q)=>{const a=wait||ret?(l.fxs[k]||0):(l.fxs[k]||0)-(l.fxs[k-1]||0);if(a>best){best=a;jj=q}});if(jj<0)break;
-    const lj=cur.L[jj].j,mi=NOW+k-1,at=ymStr(mi);
-    const test=A=>{PPX=[...recs.map(r=>r.x),{at,loan:lj,amt:A,type:'pay',every:0,inv:true}];const c=calc();return c.fxT[k]<=cap+1e-4};
-    let lo=0,hi=cur.L[jj].f.B;const full=!test(hi);
-    if(!full)for(let i=0;i<16;i++){const m=(lo+hi)/2;if(test(m))hi=m;else lo=m}
-    const A=Math.ceil(hi);const before=cur.fxT[k];
-    recs.push({mi,k,lj,wait,ret,cap,name:cur.L[jj].name,amt:A,before,x:{at,loan:lj,amt:A,type:'pay',every:0,times:null,inv:true}});
-    const pt=cur.ppTot;PPX=recs.map(r=>r.x);cur=calc();const rr=recs[recs.length-1];rr.after=cur.fxT[k];
-    if(full){rr.full=true;rr.amt=rr.x.amt=Math.ceil(cur.ppTot-pt);PPX=recs.map(r=>r.x);cur=calc()}
+    const wait=k===minK&&minK>1&&cur.fxT[k-1]>capAt(k-1)+1e-4,ret=!wait&&capAt(k)<capAt(k-1)-1e-9,cap=capAt(k),mi=NOW+k-1,at=ymStr(mi);
+    // どちらのローンに入れると少ない額で済むかを試す(1つで足りなければ完済して次へ)
+    let pick=null;
+    for(const l of cur.L){if(!(l.fxs[k]>0))continue;const lj=l.j;
+      const test=A=>{PPX=[...recs.map(r=>r.x),{at,loan:lj,amt:A,type:'pay',every:0,inv:true}];return C().fxT[k]<=cap+1e-4};
+      let lo=0,hi=l.f.B;const full=!test(hi);
+      if(!full)for(let i=0;i<16;i++){const m=(lo+hi)/2;if(test(m))hi=m;else lo=m}
+      const c={lj,name:l.name,A:Math.ceil(hi),full};
+      if(!pick||(!c.full&&(pick.full||c.A<pick.A)))pick=c}
+    if(!pick)break;
+    const before=cur.fxT[k];
+    recs.push({mi,k,lj:pick.lj,wait,ret,cap,name:pick.name,amt:pick.A,before,x:{at,loan:pick.lj,amt:pick.A,type:'pay',every:0,times:null,inv:true}});
+    const pt=cur.ppTot;PPX=recs.map(r=>r.x);cur=C();const rr=recs[recs.length-1];rr.after=cur.fxT[k];
+    if(pick.full){rr.full=true;rr.amt=rr.x.amt=Math.ceil(cur.ppTot-pt);PPX=recs.map(r=>r.x);cur=C()}
   }
   PPX=[];
   return {recs,R2:cur,capAmt,capP,held,rp,rm};
@@ -634,10 +639,17 @@ function recommend(R){
   const o0=planCap(R,+P.capPct||35),{recs}=o0;
   // 投資の利益で払えるか
   const has=hasInv(),wd=[...(R.ppI||[])];
+  const N=150,sims=[];
   for(const r of recs){if(!has){r.fund=['','預金から'];continue}
-    const o=invPath(r.mi-NOW,[],wd),gain=Math.max(0,o.v-o.c),av=gain*(+P.gainShare||0)/100;
-    r.gain=gain;r.val=o.v;r.fund=r.amt<=av+0.5?['ok',`利益の範囲(利益${m0(gain)}の${P.gainShare}%まで)`]:r.amt<=o.v?['warn',`利益の${P.gainShare}%を超える(元本も使う)`]:['bad','投資が足りない'];
+    const K=r.mi-NOW,o=invPath(K,[],wd),gain=Math.max(0,o.v-o.c),av=gain*(+P.gainShare||0)/100;
+    // 悪い場合(10回に1回)の投資の額
+    const rand=rng(99),vs=[];for(let q=0;q<N;q++){const z=invPath(K,[],wd,rand);vs.push(z)}vs.sort((x,y)=>x.v-y.v);const lo=vs[Math.floor(N*0.1)],gLo=Math.max(0,lo.v-lo.c);
+    r.gain=gain;r.val=o.v;r.lo=lo.v;r.gLo=gLo;
+    r.fund=r.amt<=av+0.5?['ok',`利益の範囲(利益${m0(gain)}の${P.gainShare}%まで)`]:r.amt<=o.v?['warn',`利益の${P.gainShare}%を超える(元本も使う)`]:['bad','投資が足りない'];
+    r.badNote=r.amt>lo.v+0.5?['bad',`悪い場合は投資が${m0(lo.v)}で足りない`]:r.amt>gLo*(+P.gainShare||0)/100+0.5?['warn',`悪い場合は利益が${m0(gLo)}で、元本も使う`]:null;
     wd[r.mi-NOW]=(wd[r.mi-NOW]||0)+r.amt}
+  // 金利の見通しごとに、同じ方針で必要な合計
+  o0.bySc=SC.map(sc=>{const o={};for(const k of SK)o[k]=sc[k];const Rs=calc(o),q=planCap(Rs,o0.capP,o);return {n:sc.n,sum:q.recs.reduce((a,r)=>a+r.amt,0),cur:SK.every(k=>(+P[k]||0)===(+sc[k]||0))}});
   o0.cmp=compare(R,o0);
   return o0;
 }
@@ -666,8 +678,8 @@ function renderRec(R){
   if(!recs.length)h+=heldH+(held?`<p>控除が終わった後は、毎月の返済は上限の+${capP}%(${y0(capAmt)})以内に収まります。</p>`:`<p>今の設定では、毎月の返済は最大${y0(R.maxPay)}(今の+${pc(R.maxPay)}%)で、上限の+${capP}%(${y0(capAmt)})以内に収まります${rOn?`(退職後は${y0(rp)}以内)`:''}。繰上返済しなくても大丈夫です。</p>`);
   else{const sum=recs.reduce((a,r)=>a+r.amt,0),dI=R.interest-R2.interest;
   h+=`<p>毎月の返済を今の+${capP}%(${y0(capAmt)})以内に抑えるには、返済額が上がる見直しの前の月に、次の額を「返済額軽減」で繰上返済します。${rOn?`退職(${ym(rm)})の後は毎月${y0(rp)}以内に抑えます。`:''}返済期間は変えないので、団信はそのまま最後まで続きます。${P.dedEnd>0?`住宅ローン控除が終わる${P.dedEnd}年までは繰上返済せず、${+P.dedEnd+1}年1月以降にずらします。`:''}</p>
-${heldH}<ol class="recs">${recs.map(r=>`<li><span class="when">${ym(r.mi)}</span>(${ageOf(Math.floor(r.mi/12))!=null?ageOf(Math.floor(r.mi/12))+'歳・':''}${esc(r.name)}) <span class="amt">${m0(r.amt)}</span><span class="tag ${r.fund[0]}">${esc(r.fund[1])}</span><span class="sub2">${r.full?'このローンを完済。':''}${r.ret?`退職後は毎月${y0(r.cap)}以内にするため。しない場合、退職後も`:r.wait?'控除が終わるのを待って。しない場合、翌月も':'しない場合、翌月の見直しで'}毎月 ${y0(r.before)}(+${pc(r.before)}%) → ${y0(r.after)}(${r.after>=R.now?'+':'−'}${Math.abs(pc(r.after))}%)</span></li>`).join('')}</ol>
-<p>合計${m0(sum)}・利息は${m0(dI)}減ります。</p><button type="button" id="applyRec">この提案を「繰上返済を試す」に入れる</button>`}
+${heldH}<ol class="recs">${recs.map(r=>`<li><span class="when">${ym(r.mi)}</span>(${ageOf(Math.floor(r.mi/12))!=null?ageOf(Math.floor(r.mi/12))+'歳・':''}${esc(r.name)}) <span class="amt">${m0(r.amt)}</span><span class="tag ${r.fund[0]}">${esc(r.fund[1])}</span>${r.badNote?`<span class="tag ${r.badNote[0]}">${esc(r.badNote[1])}</span>`:''}<span class="sub2">${r.full?'このローンを完済。':''}${r.ret?`退職後は毎月${y0(r.cap)}以内にするため。しない場合、退職後も`:r.wait?'控除が終わるのを待って。しない場合、翌月も':'しない場合、翌月の見直しで'}毎月 ${y0(r.before)}(+${pc(r.before)}%) → ${y0(r.after)}(${r.after>=R.now?'+':'−'}${Math.abs(pc(r.after))}%)</span></li>`).join('')}</ol>
+<p>合計${m0(sum)}・利息は${m0(dI)}減ります。</p>${REC.bySc?`<p class="note">金利の見通しによって必要な額は変わります。同じ方針での合計: ${REC.bySc.map(x=>`${x.cur?'<b>':''}${esc(x.n)} ${x.sum?m0(x.sum):'不要'}${x.cur?'</b>':''}`).join(' / ')}</p>`:''}<button type="button" id="applyRec">この提案を「繰上返済を試す」に入れる</button>`}
   if(cmp){const at=P.birth>1900?`${+P.retAge||60}歳の手前(${cmp.Y}年末)`:`${cmp.Y}年末`,base=cmp.rows[0].net;
     h+=`<h3>考え方を比べる</h3><p class="note">手元に残るお金 = 投資(${P.acct==='tax'?'税引後':'NISA'}) − ローン残高。${at}の想定どおりの場合です。行を押すとその上限で提案します。</p>
 <div class="scroll"><table class="cmp"><thead><tr><th>考え方</th><th>繰上返済</th><th>毎月の最大</th><th>手元に残るお金</th></tr></thead><tbody>${cmp.rows.map(r=>{const d=r.net-base;
