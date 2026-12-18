@@ -49,7 +49,7 @@ button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .backdrop{position:fixed;inset:0;background:rgb(0 0 0/.35);z-index:19}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);overflow-y:auto;z-index:20;background:var(--panel);padding:16px 18px 40px;box-shadow:-6px 0 24px rgb(0 0 0/.2)}
 .dhead{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-16px;background:var(--panel);padding:6px 0;z-index:2}
-#safe{height:180px;touch-action:pan-y}
+#safe{height:180px;touch-action:pan-y}#ret{height:clamp(220px,32vh,320px);touch-action:pan-y}
 .nw{white-space:nowrap}
 .verdict{font-size:clamp(19px,2.2vw,24px);font-weight:600;margin-top:12px;max-width:44em}
 .verdict b{color:var(--mag)}
@@ -194,6 +194,20 @@ details.box{border-top:2px solid var(--line);padding-top:6px;margin-bottom:14px}
 <div class="figs f3" id="ppFigs"></div>
 </div>
 </details>
+
+<details class="card" id="c5">
+<summary><span class="q">老後の取り崩しは何歳まで持つ？</span><span class="badge" id="c5b"></span><span class="a" id="c5a"></span><span class="s" id="c5s"></span></summary>
+<div class="body">
+<div id="c5empty" class="empty" hidden></div>
+<div id="c5main">
+<div class="key"><span class="ln" style="--c:var(--seaInk)">投資(想定どおり)</span><span style="--c:var(--sea)">10回に1回の悪い場合〜良い場合</span><span class="ln" style="--c:var(--brown)">ローン残高</span></div>
+<p class="hint">取り崩しを始めた後、線がなだらかに下がって目標の年齢で0に近づくのが、使い切りながら最後まで持つ形です。</p>
+<div class="cw"><svg id="ret" role="img" aria-label="老後までの投資額の推移"></svg><div class="tip" id="tipRet" hidden></div></div>
+<div class="figs f3" id="retFigs"></div>
+<p class="small">「目標の年齢でちょうど使い切る額」は、取り崩しを始めてから目標の年齢までに、投資がほぼ0になる毎月の額です。年金と合わせて生活費が足りるかで判断してください。課税口座は税金の分を差し引いていません。</p>
+</div>
+</div>
+</details>
 </div>
 
 <details class="data" id="dataSec">
@@ -243,6 +257,9 @@ details.box{border-top:2px solid var(--line);padding-top:6px;margin-bottom:14px}
 <div id="ipList"></div>
 <button id="addIP" type="button">積立額を変える期間を追加</button>
 </fieldset>
+<fieldset id="retSec"><legend>老後の取り崩し</legend>
+<p class="small">年齢は「その他」の生まれ年から計算します。年金は含めず、投資から出す額だけを入れます。</p>
+<div id="retF"></div></fieldset>
 <fieldset><legend>その他</legend><div id="common"></div></fieldset>
 <button id="reset" type="button">サンプルに戻す</button>
 </aside>
@@ -253,7 +270,7 @@ const KEY='okane-loan-v2';
 const SAMPLE={loans:[
  {name:'土地',amt:0,bal:1360,start:'2023-04',end:'2058-03',rate:0.8,pay:0},
  {name:'建物',amt:0,bal:2050,start:'2024-03',end:'2059-02',rate:0.8,pay:0}],
- birth:1990,rule:'5y',rise:0.1,capUp:1.2,hold:0,fall:0,floor:0,pp:[],ip:[],
+ retAge:60,wdMon:5,lifeAge:95,birth:1990,rule:'5y',rise:0.1,capUp:1.2,hold:0,fall:0,floor:0,pp:[],ip:[],
  inv0:300,mon:5,ret:4,acct:'nisa',dedEnd:2035,dedCap:3000};
 const SC=[{n:'据え置き',rise:0,capUp:0,hold:0,fall:0,floor:0},{n:'ゆるやか上昇',rise:0.1,capUp:1.2,hold:0,fall:0,floor:0},{n:'急上昇',rise:0.25,capUp:2.7,hold:0,fall:0,floor:0},{n:'上がって下がる',rise:0.25,capUp:1.5,hold:3,fall:0.25,floor:0.25}];
 const SK=['rise','capUp','hold','fall','floor'];
@@ -269,10 +286,11 @@ const IF=[['inv0','今の投資額','円',null,'NISA・証券口座の評価額�
  ['ret','想定利回り','%/年',0.1,'株式中心の投資信託なら3〜5%で見るのが無難'],
  ['acct','口座','',null,'',null,[['nisa','NISA(非課税)'],['tax','課税口座(利益に20.315%)']]],
  ['dedEnd','住宅ローン控除が終わる年','年',1,'空欄なら控除なしで計算','num'],['dedCap','控除の対象になる残高の上限','円',null,'空欄なら上限なし(3,000万円などが多い)','yen']];
+const RF=[['retAge','取り崩しを始める年齢','歳',1,'この年から積立を止めて、取り崩しを始めます'],['wdMon','毎月の取り崩し','円/月',null,'年金とは別に、投資から出す額','yen'],['lifeAge','何歳まで持たせたいか','歳',1,'']];
 const SF=[['rise','半年ごとの上がり幅','%/半年',0.025,'見直し1回あたり'],['capUp','上がる幅の上限','%',0.1,'今の金利に対して何%上がって止まるか'],['hold','上限で止まる年数','年',1,'下がり始めるまで'],['fall','その後の下がり幅','%/半年',0.025,'見直し1回あたり。0なら下がらない'],['floor','どこまで下がるか','%',0.05,'今の金利に対して。マイナスなら今より下']];
 let P;try{P=JSON.parse(localStorage.getItem(KEY))}catch(e){P=null}
 if(!P||!Array.isArray(P.loans))P=structuredClone(SAMPLE);
-P=Object.assign({birth:null,ip:[],hold:0,fall:0,floor:0,inv0:0,mon:0,ret:4,acct:'nisa',dedEnd:null,dedCap:0},P);if(!Array.isArray(P.pp))P.pp=[];
+P=Object.assign({retAge:60,wdMon:5,lifeAge:95,birth:null,ip:[],hold:0,fall:0,floor:0,inv0:0,mon:0,ret:4,acct:'nisa',dedEnd:null,dedCap:0},P);if(!Array.isArray(P.pp))P.pp=[];
 if('ppSrc' in P){for(const x of P.pp)if(!('inv' in x))x.inv=P.ppSrc!=='cash';delete P.ppSrc}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -388,6 +406,7 @@ function renderForm(){
   $('loans').innerHTML=P.loans.map((L,j)=>`<fieldset data-l="${j}"><legend>${esc(L.name)}のローン</legend><p class="sub" id="info-${j}"></p>${LF.slice(0,4).map(d=>field(d,`l${j}-`,L[d[0]])).join('')}<details class="adv"><summary>詳しい設定(毎月の返済額・借入額)</summary>${LF.slice(4).map(d=>field(d,`l${j}-`,L[d[0]])).join('')}</details></fieldset>`).join('');
   $('common').innerHTML=CF.map(d=>field(d,'c-',P[d[0]])).join('')+IF.slice(4).map(d=>field(d,'i-',P[d[0]])).join('');
   $('invF').innerHTML=IF.slice(0,3).map(d=>field(d,'i-',P[d[0]])).join('');$('invF2').innerHTML=IF.slice(3,4).map(d=>field(d,'i-',P[d[0]])).join('');renderIP();
+  $('retF').innerHTML=RF.map(d=>field(d,'r-',P[d[0]])).join('');
   $('scen').innerHTML=SF.map(d=>field(d,'s-',HALF.has(d[0])?hv(P[d[0]]):P[d[0]])).join('');
   $('scSeg').innerHTML=SC.map((s,i)=>`<button type="button" data-s="${i}">${s.n}</button>`).join('');
 }
@@ -434,7 +453,7 @@ function bindTip(key,svgs,tip,L,bw,rows,html){
   const w=tip.parentElement;w.onpointerleave=e=>{if(e.pointerType==='mouse')hideTip(key)};
   const k=rows.findIndex(r=>r.y===SEL[key]);if(k>=0)show(k);else tip.hidden=true;
 }
-const TIPS={pay:['tipPay','pay','rate'],inv:['tipInv','inv'],gap:['tipGap','gap'],safe:['tipSafe','safe']};
+const TIPS={ret:['tipRet','ret'],pay:['tipPay','pay','rate'],inv:['tipInv','inv'],gap:['tipGap','gap'],safe:['tipSafe','safe']};
 function hideTip(key){delete SEL[key];const [t,...sv]=TIPS[key];$(t).hidden=true;for(const id of sv){const g=$(id).querySelector('.cur');if(g)g.innerHTML=''}}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.cw'))for(const k in TIPS)if(SEL[k]!=null)hideTip(k)});
 function yLbl(x,H,y,ag){return `<text x="${x}" y="${H-(ag?20:6)}" text-anchor="middle" font-size="12" fill="var(--sub)">${y}</text>`+(ag?`<text x="${x}" y="${H-5}" text-anchor="middle" font-size="11" fill="var(--sub)">${ageOf(y)??''}${ageOf(y)!=null?'歳':''}</text>`:'')}
@@ -490,23 +509,25 @@ function stepPts(rows,k,L,bw,yf,top,c,dash,w){const segs=[[]];rows.forEach((r,i)
 /* ---------- 投資 ---------- */
 const SIG=0.15,TAX=0.20315;let INV=null;
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function monAt(mi){let m=P.mon||0;for(const x of P.ip||[]){const a=mIdx(x.from),b=mIdx(x.to);if(a===null||mi<a||(b!==null&&mi>b))continue;m=x.amt||0}return m}
-function invPath(K,extra,wd,rand){
+const retMi=()=>P.birth>1900&&P.retAge>0?(+P.birth+ +P.retAge)*12:Infinity;
+function monAt(mi){if(mi>=retMi())return 0;let m=P.mon||0;for(const x of P.ip||[]){const a=mIdx(x.from),b=mIdx(x.to);if(a===null||mi<a||(b!==null&&mi>b))continue;m=x.amt||0}return m}
+function invPath(K,extra,wd,rand,wmo){
   const r=(+P.ret||0)/100,gm=(1+r)**(1/12),mu=(Math.log(1+r)-SIG*SIG/2)/12,sd=SIG/Math.sqrt(12);
-  let v=P.inv0||0,c=v,short=0;const y={};
+  let v=P.inv0||0,c=v,short=0,dead=null;const y={},rs=retMi(),wm=wmo??(P.wdMon||0);
   const take=w=>{const t=Math.min(v,w);c=v>0?c*(1-t/v):0;v-=t;return w-t};
   for(let k=0;k<K;k++){const mi=NOW+k;
     if(rand){const z=Math.sqrt(-2*Math.log(1-rand()))*Math.cos(2*Math.PI*rand());v*=Math.exp(mu+sd*z)}else v*=gm;
     const add=monAt(mi)+(extra[k]||0);
     if(add>=0){v+=add;c+=add}else short+=take(-add);
     if(wd[k])short+=take(wd[k]);
+    if(mi>=rs&&wm>0&&take(wm)>1e-9&&dead===null)dead=mi;
     if(mi%12===11||k===K-1)y[Math.floor(mi/12)]=P.acct==='tax'?v-Math.max(0,v-c)*TAX:v;
   }
-  return {y,short};
+  return {y,short,dead};
 }
 function runInv(R){
   INV=null;
-  MORE.inv=[];if(!(P.inv0>0||P.mon>0||P.ip.some(x=>x.amt>0))){$('c3empty').hidden=false;$('c3main').hidden=true;$('c4main').hidden=true;setCard(3,['','未入力'],'投資額を入れると出ます','「条件を編集」の「投資」から');setCard(4,['','未入力'],'投資額を入れると出ます','投資の想定利回りと比べて判断します');return}
+  MORE.inv=[];if(!(P.inv0>0||P.mon>0||P.ip.some(x=>x.amt>0))){$('c3empty').hidden=false;$('c3main').hidden=true;$('c4main').hidden=true;setCard(3,['','未入力'],'投資額を入れると出ます','「条件を編集」の「投資」から');setCard(4,['','未入力'],'投資額を入れると出ます','投資の想定利回りと比べて判断します');RET=null;setCard(5,['','未入力'],'投資額を入れると出ます','「条件を編集」の「投資」から');$('c5empty').hidden=true;$('c5main').hidden=true;return}
   $('c3empty').hidden=true;$('c3main').hidden=false;$('c4main').hidden=false;
   const B=R.ppTot?calc({noPP:true}):R,endMi=Math.max(...B.L.map(l=>l.endMi)),K=endMi-NOW+1;
   const extra=R.ppTot?Array.from({length:K},(_,k)=>(B.mp[k]||0)-(R.mp[k]||0)):[];
@@ -543,6 +564,7 @@ function runInv(R){
     f4.push(['繰上返済した場合との差',d>=0?`繰上返済 +${m0(d)}`:`投資を続ける +${m0(-d)}`,d>=0?'good':'warn',`${y1}年末の資産:しない場合 ${m0(a)}・する場合 ${m0(b)}`]);
     if(det.short>0.5)$('ppLead').innerHTML+=`<span class="warn">投資信託から取り崩す額が投資の残高より多い時期があります(不足 ${m0(det.short)})。</span>`}
   $('c4figs').innerHTML=figH(f4);
+  runRet(R,extra,wd);
 }
 function drawInv(){
   const sv=$('inv'),gv=$('gap');
@@ -568,6 +590,53 @@ function drawInv(){
 <div class="r cap"><span><i style="--c:var(--sea)"></i>幅(悪い〜良い)</span><b>${Math.round(r.lo).toLocaleString('ja-JP')}〜${m0(r.hi)}</b></div>
 <div class="r ${d>=0?'g':'w'}"><span>${d>=0?'投資が上回る':'残高の方が多い'}</span><b>${m0(Math.abs(d))}</b></div>
 <div class="r"><span>積立${INV.vary?'(その年の平均)':''}</span><b>月${y0(r.mon)}</b></div>`+(r.wd>0.5?`<div class="r w"><span>繰上返済で取り崩し</span><b>−${m0(r.wd)}</b></div>`:'')});
+}
+let RET=null;
+function runRet(R,extra,wd){
+  RET=null;
+  if(!(P.birth>1900)){$('c5empty').hidden=false;$('c5empty').innerHTML='生まれ年を入れると出ます。<button type="button" data-open="retSec">生まれ年・取り崩しを入れる</button>';$('c5main').hidden=true;setCard(5,['','未入力'],'生まれ年を入れると出ます','「条件を編集」の「その他」から');return}
+  $('c5empty').hidden=true;$('c5main').hidden=false;
+  const life=+P.lifeAge||95,ra=+P.retAge||60,endY=+P.birth+Math.max(100,life),K=endY*12+11-NOW+1,lifeY=+P.birth+life,lifeMi=lifeY*12+11;
+  const det=invPath(K,extra,wd),N=300,rand=rng(20261218),sims=[];for(let q=0;q<N;q++)sims.push(invPath(K,extra,wd,rand));
+  const byY=new Map(R.rows.map(r=>[r.y,r.per.reduce((a,Y)=>a+(Y?Y.B+Y.U:0),0)])),rows=[];
+  for(let y=Math.floor(NOW/12);y<=endY;y++){const vs=sims.map(o=>o.y[y]??0).sort((a,b)=>a-b);rows.push({y,inv:det.y[y]??0,lo:vs[Math.floor(N*0.1)],hi:vs[Math.floor(N*0.9)],bal:byY.get(y)??0})}
+  const ageM=mi=>mi==null?null:Math.floor(mi/12)-P.birth;
+  const deadDet=ageM(det.dead),dl=sims.map(o=>o.dead==null?Infinity:o.dead).sort((a,b)=>a-b),badMi=dl[Math.floor(N*0.1)],deadBad=badMi===Infinity?null:ageM(badMi);
+  // 目標年齢でちょうど使い切る額(想定どおり)と、悪い場合でも持つ額
+  const lasts=(w,rnd,n)=>{if(!rnd){const o=invPath(K,extra,wd,null,w);return o.dead==null||o.dead>lifeMi}
+    const r2=rng(7);let ok=0;for(let q=0;q<n;q++){const o=invPath(lifeMi-NOW+1,extra,wd,r2,w);if(o.dead==null)ok++}return ok>=n*0.9};
+  const solve=(rnd,n)=>{let lo=0,hi=200;if(!lasts(1e-6,rnd,n))return 0;for(let i=0;i<(rnd?14:24);i++){const m=(lo+hi)/2;if(lasts(m,rnd,n))lo=m;else hi=m}return lo};
+  const wDet=solve(false),wBad=solve(true,150);
+  RET={rows,ra,life,retY:+P.birth+ra,lifeY};
+  const wm=P.wdMon||0,retRow=rows.find(r=>r.y===+P.birth+ra-1),atLife=rows.find(r=>r.y===lifeY);
+  const st=deadBad==null||deadBad>=life?['ok','最後まで持つ']:deadDet==null||deadDet>=life?['warn','悪い場合は足りない']:['bad','足りない'];
+  setCard(5,wm>0?st:['','取り崩しなし'],
+    wm>0?(deadDet!=null&&deadDet<life?`<span class="nw">${deadDet}歳</span>で尽きる`:`${life}歳で <span class="nw">${m0(atLife?atLife.inv:0)}</span> 残る`):`取り崩さない場合 ${life}歳で ${m0(atLife?atLife.inv:0)}`,
+    (wm>0?`${ra}歳から月${y0(wm)}。悪い場合(10回に1回)は${deadBad!=null&&deadBad<life?`${deadBad}歳で尽きる`:`${life}歳まで持つ`}。`:'')+`${life}歳でちょうど使い切るのは月${y0(wDet)}`);
+  $('retFigs').innerHTML=figH([['目標の年齢でちょうど使い切る額',`月${y0(wDet)}`,wm>wDet*1.001?'warn':'good',`${ra}歳〜${life}歳、想定どおりの場合`],
+    ['悪い場合でも持つ額',`月${y0(wBad)}`,wm>wBad*1.001?'warn':'good',`10回に9回は${life}歳まで持つ`],
+    ['取り崩しを始める時の投資',retRow?m0(retRow.inv):'—','',retRow?`${retRow.y}年末(${ra-1}歳)。悪い場合 ${m0(retRow.lo)}`:'']]);
+}
+function drawRet(){
+  const sv=$('ret');if(!RET){sv.innerHTML='';return}
+  const W=sv.clientWidth,H=sv.clientHeight;if(!W)return;
+  const rows=RET.rows,n=rows.length,L=W<500?54:60,Rm=12,T=18,Bm=38,bw=(W-L-Rm)/n,cx=i=>L+(i+0.5)*bw,step=n>50?10:n>25?5:2;
+  const hi=Math.max(...rows.map(r=>Math.max(r.inv,r.bal,r.lo)))*1.6||1,y=v=>T+(1-Math.min(v,hi)/hi)*(H-T-Bm);
+  const ax=v=>v>=10000?(v/10000)+'億':v>=1000&&W<500?(v/1000)+'千万':v+'万';
+  let s=`<g class="cur" pointer-events="none"></g>`;
+  for(const v of ticks(hi))s+=`<line x1="${L}" x2="${W-Rm}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--sub)">${ax(v)}</text>`;
+  rows.forEach((r,i)=>{if((r.y-rows[0].y)%step===0)s+=yLbl(cx(i).toFixed(1),H,r.y,true)});
+  s+=`<polygon points="${rows.map((r,i)=>`${cx(i).toFixed(1)},${y(r.hi).toFixed(1)}`).concat(rows.map((r,i)=>`${cx(i).toFixed(1)},${y(r.lo).toFixed(1)}`).reverse()).join(' ')}" fill="var(--sea)" opacity="0.8"/>`;
+  const bl=rows.map((r,i)=>r.bal>0.5?`${cx(i).toFixed(1)},${y(r.bal).toFixed(1)}`:null).filter(Boolean);
+  if(bl.length>1)s+=`<polyline points="${bl.join(' ')}" fill="none" stroke="var(--brown)" stroke-width="2.5"/>`;
+  s+=`<polyline points="${rows.map((r,i)=>`${cx(i).toFixed(1)},${y(r.inv).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--seaInk)" stroke-width="3" stroke-linejoin="round"/>`;
+  for(const [yy,lb,dy] of [[RET.retY,W<600?`${RET.ra}歳から取り崩し`:`${RET.ra}歳 取り崩し開始`,0],[RET.lifeY,`${RET.life}歳`,16]]){const i=rows.findIndex(r=>r.y===yy);if(i<0)continue;const X=L+i*bw,R2=X>W-(lb.length*12+10);
+    s+=`<line x1="${X.toFixed(1)}" x2="${X.toFixed(1)}" y1="${T-6}" y2="${H-Bm}" stroke="var(--ink)" stroke-dasharray="3 3"/><text x="${(X+(R2?-4:4)).toFixed(1)}" y="${T+4+dy}" text-anchor="${R2?'end':'start'}" font-size="12" font-weight="800" fill="var(--ink)" paint-order="stroke" stroke="var(--bg)" stroke-width="3">${lb}</text>`}
+  s+=`<rect class="hit" x="${L}" y="0" width="${W-L-Rm}" height="${H}" fill="transparent"/>`;
+  sv.innerHTML=s;
+  bindTip('ret',[sv],$('tipRet'),L,bw,rows,r=>tipH(r.y).replace('年<','年末<')+`<div class="r"><span><i class="ln" style="--c:var(--seaInk)"></i>投資</span><b>${m0(r.inv)}</b></div>
+<div class="r cap"><span><i style="--c:var(--sea)"></i>悪い〜良い</span><b>${Math.round(r.lo).toLocaleString('ja-JP')}〜${m0(r.hi)}</b></div>`+(r.bal>0.5?`<div class="r"><span><i class="ln" style="--c:var(--brown)"></i>ローン残高</span><b>${m0(r.bal)}</b></div>`:'')+
+`<div class="r"><span>${r.y>=RET.retY?'取り崩し':'積立'}</span><b>月${y0(r.y>=RET.retY?(P.wdMon||0):monAt(r.y*12+11))}</b></div>`);
 }
 function drawGap(){
   const gv=$('gap');if(!INV){gv.innerHTML='';return}
@@ -602,14 +671,14 @@ function drawSafe(){
 <div class="r"><span><i class="ln" style="--c:var(--mag)"></i>元金が止まる金利</span><b>${fx(r.be)}</b></div>
 <div class="r ${r.m<1?'w':'g'}"><span>余裕</span><b>+${fx(r.m)}</b></div>`);
 }
-const ro2=new ResizeObserver(drawInv);ro2.observe($('inv'));const ro3=new ResizeObserver(drawGap);ro3.observe($('gap'));const ro4=new ResizeObserver(drawSafe);ro4.observe($('safe'));
+const ro2=new ResizeObserver(drawInv);ro2.observe($('inv'));const ro3=new ResizeObserver(drawGap);ro3.observe($('gap'));const ro4=new ResizeObserver(drawSafe);ro4.observe($('safe'));const ro5=new ResizeObserver(drawRet);ro5.observe($('ret'));
 
 /* ---------- 結果 ---------- */
 function run(){
   P.loans.forEach((L,j)=>{const f=info(L),el=$('info-'+j);if(!el)return;
     el.textContent=!(L.bal>0||L.amt>0)?'使わない(残高が空欄)':!f?'借入日・最終期日を確認してください':`残り${Math.floor(f.n/12)}年${f.n%12}か月(${f.n}回)・今の残高${L.bal>0?'':'(推定)'} ${m0(f.B)}・毎月 ${y0(f.fix)}${f.nr!==null&&P.rule!=='yearly'?`・次の見直し ${ym(f.nr)}`:''}`});
   const R=calc();RES=R;
-  if(!R.L.length){for(const n of [1,2,3,4])setCard(n,['','—'],'ローンの条件を入れてください','「条件を編集」から');$('figs').innerHTML='';INV=null;LYG=null;drawInv();drawGap();drawSafe();return}
+  if(!R.L.length){RET=null;for(const n of [1,2,3,4,5])setCard(n,['','—'],'ローンの条件を入れてください','「条件を編集」から');$('figs').innerHTML='';INV=null;LYG=null;drawInv();drawGap();drawSafe();drawRet();return}
   document.querySelectorAll('#scSeg button').forEach((b,i)=>{const s=SC[i];b.setAttribute('aria-pressed',String(SK.every(k=>s[k]===P[k])))});
   const rows=R.rows,top=R.maxPay,mx=rows.find(r=>r.prin+r.int>=top-0.05);
   const parts=R.L.map(l=>`${l.name} ${y0(l.f.fix)}`).join('+');
@@ -663,7 +732,7 @@ function run(){
   const c1=v=>Math.round(v*10000).toLocaleString('ja-JP');
   $('tbl').innerHTML=`<thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="${r.review?'rv':''}"><td>${r.y}${ageOf(r.y)!=null?`(${ageOf(r.y)}歳)`:''}${r.review?(r.capped?' 見直し(上限)':' 見直し'):''}</td>${r.per.map(Y=>`<td>${Y?(Math.abs(Y.r0-Y.r)>1e-9?fx(Y.r0)+'→'+fx(Y.r):fx(Y.r)):'—'}</td>`).join('')}${r.per.map(Y=>`<td>${Y?c1(Y.fix):'—'}</td>`).join('')}<td>${c1(r.prin+r.int)}</td><td>${c1(r.int)}</td><td class="${r.share>=0.5?'neg':''}">${Math.round(r.share*100)}%</td><td class="${r.ua>0?'neg':''}">${r.ua>0?c1(r.ua):'—'}</td><td class="${r.pp?'good':''}">${r.pp?Math.round(r.pp).toLocaleString('ja-JP'):'—'}</td><td>${Math.round(r.dec).toLocaleString('ja-JP')}</td>${r.per.map(Y=>`<td class="${Y&&Y.balloon?'neg':''}">${Y?Math.round(Y.B+Y.U).toLocaleString('ja-JP')+(Y.balloon?`(一括${Math.round(Y.balloon).toLocaleString('ja-JP')}万)`:''):'—'}</td>`).join('')}</tr>`).join('')}</tbody>`;
   runInv(R);
-  draw();drawInv();drawGap();drawSafe();
+  draw();drawInv();drawGap();drawSafe();drawRet();
 }
 renderForm();run();
 function openCond(sec){$('cond').hidden=false;$('backdrop').hidden=false;if(sec){const e=$(sec);if(e)e.scrollIntoView({block:'start'})}else $('cond').scrollTop=0;$('closeCond').focus()}
@@ -672,7 +741,7 @@ $('openCond').onclick=()=>openCond();$('closeCond').onclick=closeCond;$('backdro
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('cond').hidden)closeCond()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)openCond(b.dataset.open)});
 {let o=[];try{o=JSON.parse(localStorage.getItem('okane-open')||'[]')}catch(e){}for(const id of o){const d=$(id);if(d)d.open=true}}
-for(const d of document.querySelectorAll('details.card,details.data'))d.addEventListener('toggle',()=>{try{localStorage.setItem('okane-open',JSON.stringify([...document.querySelectorAll('details.card[open],details.data[open]')].map(x=>x.id)))}catch(e){}requestAnimationFrame(()=>{draw();drawInv();drawGap();drawSafe()})});
+for(const d of document.querySelectorAll('details.card,details.data'))d.addEventListener('toggle',()=>{try{localStorage.setItem('okane-open',JSON.stringify([...document.querySelectorAll('details.card[open],details.data[open]')].map(x=>x.id)))}catch(e){}requestAnimationFrame(()=>{draw();drawInv();drawGap();drawSafe();drawRet()})});
 $('csv').onclick=()=>{const q=v=>{v=String(v).trim();if(/^-?[\d,]+(\.\d+)?$/.test(v))v=v.replace(/,/g,'');return /[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v};
   const lines=[...$('tbl').rows].map(tr=>[...tr.cells].map(c=>q(c.innerText)).join(','));
   const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='money-compass-loan.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
